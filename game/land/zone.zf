@@ -22,24 +22,24 @@ module zone
 
   create terrains size allot
 
-  : spots ( -- first count )        0 size ;
-  : north-edge ( -- first count )   0 width ;
-  : south-edge ( -- first count )   size width -  width ;
-  : west-edge ( -- first count )    0 height ;
-  : east-edge ( -- first count )    width 1-  height ;
+  : spots ( -- first count )        0 size ; \ every spot of the zone
+  : north-edge ( -- first count )   0 width ; \ top row of the rim
+  : south-edge ( -- first count )   size width -  width ; \ bottom row of the rim
+  : west-edge ( -- first count )    0 height ; \ left column of the rim
+  : east-edge ( -- first count )    width 1-  height ; \ right column of the rim
 
-  : spot-at ( row column -- spot )  row width *  column + ;
-  : row ( spot -- n )               width u/ ;
-  : column ( spot -- n )            width 1- and ;
+  : spot-at ( row column -- spot )  row width *  column + ; \ spot from its grid position
+  : row ( spot -- n )               width u/ ; \ grid row of a spot
+  : column ( spot -- n )            width 1- and ; \ grid column of a spot
 
-  : terrain ( spot -- terrain )     terrains + c@ ;
-  : terrain! ( terrain spot -- )    terrains + c! ;
-  : open? ( spot -- flag )
+  : terrain ( spot -- terrain )     terrains + c@ ; \ what the ground is
+  : terrain! ( terrain spot -- )    terrains + c! ; \ lay the ground
+  : open? ( spot -- flag ) \ can be walked on
     spot terrain rock = if  0 exit  then
     spot terrain wall = 0=
   ;
 
-  : thaw ( zone -- )
+  : thaw ( zone -- ) \ wake the zone you enter
     zone to world.here
     zone world.seed-of dice.borrow
     zone builders.build
@@ -48,5 +48,5 @@ module zone
     dice.give-back
   ;
 
-  : freeze ( -- )                   world.here frozen.keep ;
+  : freeze ( -- )                   world.here frozen.keep ; \ keep the zone you leave
 end

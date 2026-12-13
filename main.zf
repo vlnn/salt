@@ -14,7 +14,7 @@ include game/show/view.zf
 include game/land/world.zf
 include game/you/you.zf
 
-: turn ( -- )
+: turn ( -- ) \ one round: you, then everyone else
   sight.look
   view.show
   status.show
@@ -24,7 +24,7 @@ include game/you/you.zf
   next
 ; noinline
 
-: live ( -- )
+: live ( -- ) \ one run, from birth to its end
   view.clear
   status.forget
   you.arrive
@@ -34,7 +34,7 @@ include game/you/you.zf
   until
 ; noinline
 
-: dream ( -- )
+: dream ( -- ) \ a fresh world for a new run
   frames world.dream
   frozen.melt
   map.forget
@@ -43,7 +43,7 @@ include game/you/you.zf
   you.born
 ; noinline
 
-: main ( -- )
+: main ( -- ) \ title, run, epitaph, again
   begin
     screens.title
     dream

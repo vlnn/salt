@@ -43,17 +43,17 @@ module quests
   4 constant salve-water
   10 constant sharing-water
 
-  : state ( quest -- n )            you.quest-states + c@ ;
-  : state! ( n quest -- )           you.quest-states + c! ;
+  : state ( quest -- n )            you.quest-states + c@ ; \ how far a quest has gone
+  : state! ( n quest -- )           you.quest-states + c! ; \ move a quest on
 
-  : zone-of ( place -- zone )
+  : zone-of ( place -- zone ) \ zone of a legend's place
     place 128 u< if  place exit  then
     place 128 - 4 u/ world.site-zone
     place 3 and world.zones-a-stratum *  +
   ; noinline
 
-  : put ( kind -- thing )
-    : at ( kind spot -- thing )
+  : put ( kind -- thing ) \ a quest figure on free ground
+    : at ( kind spot -- thing ) \ add unless no spot
       spot dwellers.nobody = if  things.none exit  then
       kind spot things.add
     ;
@@ -61,18 +61,18 @@ module quests
     kind dwellers.spot at
   ; noinline
 
-  : settle ( zone -- )
-    : armed ( thing -- )
+  : settle ( zone -- ) \ quest figures of a new zone
+    : armed ( thing -- ) \ give the pump heart
       thing things.none = if  exit  then
       gear.pump-heart thing things.carries!
     ;
-    : legends ( zone -- )
-      : crown ( thing -- )
+    : legends ( zone -- ) \ legends who live here
+      : crown ( thing -- ) \ mark a legend, double HP
         thing things.none = if  exit  then
         thing things.legend things.mark
         thing things.hp 2*  thing things.hp!
       ;
-      : raise ( faction -- )        legend-kinds faction + c@ put crown ;
+      : raise ( faction -- )        legend-kinds faction + c@ put crown ; \ a faction's legend
 
       you.factions times
         legend-places i + c@ zone-of  zone = if  i raise  then
@@ -85,8 +85,8 @@ module quests
     zone mind-place zone-of = if  kinds.old-mind put drop  then
   ; noinline
 
-  : ritual ( thing -- )
-    : pour ( thing -- )
+  : ritual ( thing -- ) \ the water ritual
+    : pour ( thing -- ) \ water for standing
       rules.ritual-water negate +to you.water
       rules.ritual-standing  thing factions.of  factions.shift
       log.shares log.note
@@ -96,7 +96,7 @@ module quests
     log.no-water log.note
   ; noinline
 
-  : elder ( -- )
+  : elder ( -- ) \ the well quest
     well state 0= if  1 well state!  log.well-begun log.note exit  then
     well state done = if  log.welcome log.note exit  then
     gear.pump-heart gear.holds? 0= if  log.well-waits log.note exit  then
@@ -107,14 +107,14 @@ module quests
     log.thanks log.note
   ; noinline
 
-  : pilgrim ( thing -- )
+  : pilgrim ( thing -- ) \ the urn quest begins
     road state 0=  well state done =  and 0= if  thing ritual exit  then
     gear.urn gear.take
     1 road state!
     log.road-begun log.note
   ; noinline
 
-  : keeper ( -- )
+  : keeper ( -- ) \ the urn comes home
     road state 1 =  gear.urn gear.holds?  and 0= if  log.keeper-waits log.note exit  then
     gear.urn gear.drop-one
     gear.tonic gear.take
@@ -124,12 +124,12 @@ module quests
     log.sleeper-begun log.note
   ; noinline
 
-  : mind ( thing -- )
-    : share ( -- )
+  : mind ( thing -- ) \ the old mind's choice
+    : share ( -- ) \ the ending by water
       you.water sharing-water u< if  log.no-water log.note exit  then
       you.shared to you.ending
     ;
-    : choose ( thing n -- )
+    : choose ( thing n -- ) \ wake, silence or share
       n 0 = if  you.woke to you.ending exit  then
       n 1 = if  things.you thing fight.strike exit  then
       n 2 = if  share  then
@@ -138,7 +138,7 @@ module quests
     thing  screens.sleeper screens.ask screens.digit  choose
   ; noinline
 
-  : trade ( -- )
+  : trade ( -- ) \ merchant: coin and salve
     gear.coin gear.holds? if
       gear.coin gear.drop-one
       you.water coin-water +  rules.most-water min  to you.water
@@ -149,8 +149,8 @@ module quests
     gear.salve gear.take
   ; noinline
 
-  : talk ( thing -- )
-    : legend? ( thing -- flag )     thing things.legend things.marked? ;
+  : talk ( thing -- ) \ whoever you speak to
+    : legend? ( thing -- flag )     thing things.legend things.marked? ; \ marked as a legend
 
     thing things.kind-of kinds.elder = if  elder exit  then
     thing things.kind-of kinds.urn-keeper = if  keeper exit  then

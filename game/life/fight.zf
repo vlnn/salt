@@ -20,24 +20,24 @@ include ../land/time.zf
 include ../you/you.zf
 
 module fight
-  : dodge ( thing -- n )
+  : dodge ( thing -- n ) \ avoids hits
     thing kinds.grace things.stat
     thing mutations.carapace mutations.has? if  rules.carapace-dodge -  then
   ; noinline
 
-  : armour ( thing -- n )
+  : armour ( thing -- n ) \ stops penetration
     thing kinds.armour things.stat
     thing mutations.carapace mutations.has? if  rules.carapace-armour +  then
   ; noinline
 
-  : hits? ( striker target -- flag )
+  : hits? ( striker target -- flag ) \ the to-hit roll
     rules.hit-die dice.roll 1+  striker kinds.grace things.stat +
     rules.hit-base  target dodge +  u< 0=
   ; noinline
 
-  : damage ( striker target -- n )
-    : blow ( striker target -- n )
-      : pierces? ( striker target -- flag )
+  : damage ( striker target -- n ) \ three tries to penetrate
+    : blow ( striker target -- n ) \ one try to penetrate
+      : pierces? ( striker target -- flag ) \ beats armour
         target armour rules.penetration-base +
         rules.penetration-die dice.roll 1+  striker kinds.might things.stat +
         u<
@@ -53,9 +53,9 @@ module fight
     next
   ; noinline
 
-  : die ( slayer thing -- )
-    : of-you ( slayer -- )
-      : killer ( slayer -- kind )
+  : die ( slayer thing -- ) \ a death and what follows
+    : of-you ( slayer -- ) \ your death ends the run
+      : killer ( slayer -- kind ) \ who the epitaph names
         slayer things.none = if  things.none exit  then
         slayer things.kind-of
       ;
@@ -63,7 +63,7 @@ module fight
       slayer killer to you.slain-by
       you.died to you.ending
     ;
-    : of-it ( slayer thing -- )
+    : of-it ( slayer thing -- ) \ a creature's death
       thing log.dies
       thing things.kind-of kinds.old-mind = if  you.silenced to you.ending  then
       slayer things.you = if
@@ -81,19 +81,19 @@ module fight
     slayer thing of-it
   ; noinline
 
-  : wound ( slayer thing n -- )
+  : wound ( slayer thing n -- ) \ lose HP, maybe die
     thing things.asleep things.unmark
     thing things.hp n -  0 max  thing things.hp!
     thing things.hp 0= if  slayer thing die  then
   ; noinline
 
-  : blow ( striker target -- )
-    : landed ( striker target -- )
-      : hurt ( striker target n -- )
+  : blow ( striker target -- ) \ one swing, hit or miss
+    : landed ( striker target -- ) \ a hit lands
+      : hurt ( striker target n -- ) \ report and wound
         striker target n log.strikes
         striker target n wound
       ;
-      : quills ( striker target -- )
+      : quills ( striker target -- ) \ spikes hurt the striker
         target mutations.quills mutations.has? 0= if  exit  then
         target striker rules.quill-hurt wound
       ;
@@ -106,19 +106,19 @@ module fight
     striker target landed
   ; noinline
 
-  : strike ( striker target -- )
+  : strike ( striker target -- ) \ one blow, two with arms
     striker target blow
     striker mutations.arms mutations.has? 0= if  exit  then
     target things.here? 0= if  exit  then
     striker target blow
   ; noinline
-  : scorch ( caster target -- )
+  : scorch ( caster target -- ) \ flame damage and burning
     caster target  rules.flame-die dice.roll 1+  wound
     target things.here? 0= if  exit  then
     target time.burning time.afflict
   ; noinline
 
-  : burn ( caster target -- )
+  : burn ( caster target -- ) \ a creature breathes flame
     log.burns log.note
     caster things.mp  mutations.flame mutations.cost -  caster things.mp!
     caster target scorch

@@ -64,32 +64,32 @@ module view
   create before before-bytes allot
   -1 value whole
 
-  : shape ( glyph -- shape )
+  : shape ( glyph -- shape ) \ a glyph's 8 by 8 picture
     glyph first-letter u< if  glyph 8 * shapes + exit  then
     letters  glyph first-letter - +  c@  screen.letter
   ;
 
-  : colour ( face -- attr )
+  : colour ( face -- attr ) \ a face's attribute
     face dim and if  dim-colour exit  then
     colours face + c@
   ;
 
-  : forget ( -- )
+  : forget ( -- ) \ repaint everything next time
     shown zone.size walk  nothing swap c!  next
     -1 to whole
   ;
 
-  : clear ( -- )
-    : wipe ( addr count byte -- )   addr count walk  byte swap c!  next ;
+  : clear ( -- ) \ blank the screen
+    : wipe ( addr count byte -- )   addr count walk  byte swap c!  next ; \ fill memory with a byte
 
     screen.start    screen.pixel-bytes   0  wipe
     screen.colours  screen.colour-bytes  0  wipe
     forget
   ;
 
-  : show ( -- )
-    : face ( spot now earlier -- face )
-      : present ( spot -- glyph )
+  : show ( -- ) \ paint the spots that changed
+    : face ( spot now earlier -- face ) \ the glyph for a spot
+      : present ( spot -- glyph ) \ who or what is there
         spot things.empty? if  spot zone.terrain exit  then
         spot things.at things.kind-of kinds.glyph kinds.of
       ;
@@ -98,8 +98,8 @@ module view
       earlier if  spot zone.terrain dim + exit  then
       blank
     ;
-    : refresh ( spot face -- )
-      : paint ( spot face -- )
+    : refresh ( spot face -- ) \ paint if changed
+      : paint ( spot face -- ) \ draw glyph and colour
         face dim 1- and shape  spot zone.row  spot zone.column  screen.draw
         face colour            spot zone.row  spot zone.column  screen.colour c!
       ;
@@ -109,8 +109,8 @@ module view
       spot face paint
     ;
 
-    : octet ( byte -- )
-      : spots ( byte now earlier -- )
+    : octet ( byte -- ) \ eight spots of a sight byte
+      : spots ( byte now earlier -- ) \ each of the eight
         byte 8 *  8 for spot
           spot  spot  now spot sight.mask and  earlier spot sight.mask and  face  refresh
         next
@@ -118,8 +118,8 @@ module view
 
       byte  sight.seen byte + c@  sight.remembered byte + c@  spots
     ;
-    : changed? ( byte -- flag )     sight.seen byte + c@  before byte + c@ or  whole or  0= 0= ;
-    : keep ( -- )
+    : changed? ( byte -- flag )     sight.seen byte + c@  before byte + c@ or  whole or  0= 0= ; \ may need painting
+    : keep ( -- ) \ this turn's sight for the next
       sight.bits-bytes times
         sight.seen i + c@  before i + c!
       next

@@ -22,11 +22,11 @@ module gear
   bytes: dice-of     0 4 6 8 0 0 0 0 0 0 0 0 ;
   bytes: armour-of   0 0 0 0 1 2 3 0 0 0 0 0 ;
 
-  : slots ( -- first count )        you.pack you.pack-slots ;
-  : weapon? ( item -- flag )        dice-of + c@ 0= 0= ;
-  : armour? ( item -- flag )        armour-of + c@ 0= 0= ;
+  : slots ( -- first count )        you.pack you.pack-slots ; \ the pack
+  : weapon? ( item -- flag )        dice-of + c@ 0= 0= ; \ has a die
+  : armour? ( item -- flag )        armour-of + c@ 0= 0= ; \ gives armour
 
-  : free ( -- addr )
+  : free ( -- addr ) \ first empty slot
     slots walk
       dup c@ nothing = if  exit  then
       drop
@@ -34,33 +34,33 @@ module gear
     0
   ; noinline
 
-  : holds? ( item -- flag )
+  : holds? ( item -- flag ) \ in the pack
     slots walk
       c@ item = if  -1 exit  then
     next
     0
   ; noinline
 
-  : drop-one ( item -- )
+  : drop-one ( item -- ) \ out of the pack
     slots walk
       dup c@ item = if  nothing swap c!  exit  then
       drop
     next
   ; noinline
 
-  : take ( item -- )
+  : take ( item -- ) \ into the pack
     item nothing = if  exit  then
     free 0= if  log.pack-full exit  then
     item free c!
     item log.takes
   ; noinline
 
-  : wear ( item -- )
-    : weapon ( item -- )
+  : wear ( item -- ) \ put it on
+    : weapon ( item -- ) \ wield, set your die
       item to you.worn-weapon
       item dice-of + c@  kinds.you kinds.die kinds.field c!
     ;
-    : armour ( item -- )
+    : armour ( item -- ) \ don, set your armour
       item to you.worn-armour
       item armour-of + c@  kinds.you kinds.armour kinds.field c!
     ;
@@ -69,18 +69,18 @@ module gear
     item armour? if  item armour  then
   ; noinline
 
-  : use ( slot -- )
-    : heal ( -- )
+  : use ( slot -- ) \ use or wear a pack slot
+    : heal ( -- ) \ the salve
       things.you things.hp rules.salve-heal +  growth.most-hp min  things.you things.hp!
     ;
-    : mutate ( -- )                 mutations.count dice.roll mutations.gain ;
+    : mutate ( -- )                 mutations.count dice.roll mutations.gain ; \ the tonic
 
     slot c@ salve = if  nothing slot c!  heal exit  then
     slot c@ tonic = if  nothing slot c!  mutate exit  then
     slot c@ wear
   ; noinline
-  : gather ( thing -- )
-    : by-kind ( kind -- )
+  : gather ( thing -- ) \ pick a ripe plant
+    : by-kind ( kind -- ) \ what each plant gives
       kind kinds.dewgourd = if
         you.water  rules.gourd-water dice.roll 1+ +  rules.most-water min  to you.water
         exit

@@ -21,8 +21,8 @@ include ../land/zone.zf
 module minds
   255 constant nowhere
 
-  : beside ( spot heading -- spot )
-    : inside? ( row column -- flag )
+  : beside ( spot heading -- spot ) \ neighbouring spot, or nowhere
+    : inside? ( row column -- flag ) \ within the zone
       row zone.height u<  column zone.width u<  and
     ;
 
@@ -32,14 +32,14 @@ module minds
     zone.spot-at
   ; noinline
 
-  : free? ( spot -- flag )
+  : free? ( spot -- flag ) \ a creature may step there
     spot nowhere = if  0 exit  then
     spot zone.open? 0= if  0 exit  then
     spot things.empty?
   ;
 
-  : go ( thing heading -- moved )
-    : onto ( thing there -- moved )
+  : go ( thing heading -- moved ) \ step along a heading
+    : onto ( thing there -- moved ) \ move if free
       there free? 0= if  0 exit  then
       thing there things.move
       -1
@@ -48,8 +48,8 @@ module minds
     thing  thing things.spot heading beside  onto
   ; noinline
 
-  : heading-to ( from goal -- heading )
-    : sign ( n -- step )
+  : heading-to ( from goal -- heading ) \ heading toward a goal
+    : sign ( n -- step ) \ -1, 0 or 1
       n 0 < if  -1 exit  then
       n 0 > if  1 exit  then
       0
@@ -59,51 +59,51 @@ module minds
     goal zone.column from zone.column - sign 1+ +
   ;
 
-  : toward ( thing goal -- )
-    : straight ( heading -- heading )   3 umod 3 + ;
-    : sideways ( heading -- heading )   3 u/ 3 * 1+ ;
+  : toward ( thing goal -- ) \ close in, round obstacles
+    : straight ( heading -- heading )   3 umod 3 + ; \ west-east part only
+    : sideways ( heading -- heading )   3 u/ 3 * 1+ ; \ north-south part only
 
     thing  thing things.spot goal heading-to  go if  exit  then
     thing  thing things.spot goal heading-to straight  go if  exit  then
     thing  thing things.spot goal heading-to sideways  go drop
   ; noinline
 
-  : away ( thing goal -- )
+  : away ( thing goal -- ) \ flee from a goal
     thing  world.nowhere 1-  thing things.spot goal heading-to -  go drop
   ; noinline
 
-  : wander ( thing -- )
+  : wander ( thing -- ) \ a random step, half the time
     2 dice.one-in? 0= if  thing  world.nowhere dice.roll  go drop  then
   ; noinline
 
-  : beside-you? ( thing -- flag )
+  : beside-you? ( thing -- flag ) \ next to you
     thing things.spot  things.you things.spot  sight.distance 1 =
   ;
 
-  : fearful? ( thing -- flag )
+  : fearful? ( thing -- flag ) \ wants to flee
     thing time.afraid time.afflicted? if  -1 exit  then
     thing things.hp rules.fleeing-part *  thing kinds.hp things.stat  u<
   ; noinline
 
-  : breathes? ( thing -- flag )
+  : breathes? ( thing -- flag ) \ can flame you now
     thing mutations.flame mutations.has? 0= if  0 exit  then
     thing things.mp mutations.flame mutations.cost u< if  0 exit  then
     thing things.spot  things.you things.spot  sight.distance  rules.flame-reach 1+ u<
   ; noinline
 
-  : hunt ( thing -- )
+  : hunt ( thing -- ) \ flee, strike, burn or close
     thing fearful? if  thing  things.you things.spot  away exit  then
     thing beside-you? if  thing things.you fight.strike exit  then
     thing breathes? if  thing things.you fight.burn exit  then
     thing  things.you things.spot  toward
   ; noinline
 
-  : think ( thing -- )
-    : rouse ( thing -- )
+  : think ( thing -- ) \ a creature's choice
+    : rouse ( thing -- ) \ wake when you come near
       thing things.spot  things.you things.spot  sight.distance  rules.waking-reach 1+ u< 0= if  exit  then
       thing things.asleep things.unmark
     ;
-    : awake ( thing -- )
+    : awake ( thing -- ) \ what a waking creature does
       thing time.stunned time.afflicted? if  exit  then
       thing time.confused time.afflicted? if  thing wander exit  then
       thing things.follower things.marked? if  thing  things.you things.spot  toward exit  then
@@ -117,18 +117,18 @@ module minds
     thing awake
   ; noinline
 
-  : grow ( thing -- )
+  : grow ( thing -- ) \ a plant's turn
     thing things.kind-of kinds.gathered kinds.trait? if  exit  then
     thing factions.hostile? 0= if  exit  then
     thing beside-you? if  thing things.you fight.strike  then
   ; noinline
 
-  : turn ( thing -- )
-    : speed ( thing -- n )
+  : turn ( thing -- ) \ a thing's turn
+    : speed ( thing -- n ) \ legs make it fast
       thing mutations.legs mutations.has? if  kinds.fast exit  then
       thing things.kind-of kinds.speed
     ;
-    : by-speed ( thing -- )
+    : by-speed ( thing -- ) \ none, one or two thinks
       thing speed kinds.slow =  time.clock 1 and  and if  exit  then
       thing think
       thing speed kinds.fast = 0= if  exit  then
@@ -139,7 +139,7 @@ module minds
     thing by-speed
   ; noinline
 
-  : act ( -- )
+  : act ( -- ) \ every creature's turn
     things.others for thing
       thing things.here? if  thing turn  then
       you.done? if  exit  then

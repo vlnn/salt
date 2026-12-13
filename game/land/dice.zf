@@ -10,26 +10,26 @@ module dice
   1 value seed
   1 value fate
 
-  : shake ( -- )
+  : shake ( -- ) \ stir the seed
     seed  seed 128 * xor  to seed
     seed  seed 512 u/ xor  to seed
     seed  seed 256 * xor  to seed
   ;
 
-  : roll ( sides -- n )
+  : roll ( sides -- n ) \ a die of any sides
     shake
     seed sides umod
   ;
 
-  : one-in? ( n -- flag )           roll 0= ;
+  : one-in? ( n -- flag )           roll 0= ; \ odds of one in n
 
-  : draw ( -- share )
+  : draw ( -- share ) \ a share of 256
     shake
     seed 256 u/
   ;
 
-  : chance? ( share -- flag )       draw share u< ;
+  : chance? ( share -- flag )       draw share u< ; \ true at the share's odds
 
-  : borrow ( own -- )               seed to fate  own to seed ;
-  : give-back ( -- )                fate to seed ;
+  : borrow ( own -- )               seed to fate  own to seed ; \ zone's own dice for building
+  : give-back ( -- )                fate to seed ; \ fate's dice again
 end

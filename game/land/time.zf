@@ -29,17 +29,17 @@ module time
 
   bytes: hours   0 1 1 1 2 3 3 3 ;
 
-  : watch ( -- n )                  clock rules.watch u/ 7 and ;
-  : hour ( -- n )                   hours watch + c@ ;
-  : day ( -- n )                    clock rules.day u/ 1+ ;
-  : by-day? ( -- flag )             watch 4 u< ;
-  : every? ( turns -- flag )        clock turns 1- and 0= ;
+  : watch ( -- n )                  clock rules.watch u/ 7 and ; \ which eighth of the day
+  : hour ( -- n )                   hours watch + c@ ; \ dawn, day, dusk or night
+  : day ( -- n )                    clock rules.day u/ 1+ ; \ days since birth
+  : by-day? ( -- flag )             watch 4 u< ; \ the sunlit half
+  : every? ( turns -- flag )        clock turns 1- and 0= ; \ one turn in so many
 
-  : afflicted? ( thing condition -- flag )   thing things.conditions condition and 0= 0= ;
-  : afflict ( thing condition -- )  thing things.conditions condition or  thing things.conditions! ;
+  : afflicted? ( thing condition -- flag )   thing things.conditions condition and 0= 0= ; \ suffers the condition
+  : afflict ( thing condition -- )  thing things.conditions condition or  thing things.conditions! ; \ give a condition
 
-  : drink ( -- )
-    : spared? ( -- flag )
+  : drink ( -- ) \ your dram of water
+    : spared? ( -- flag ) \ sun skin saves the dram
       things.you mutations.sun-skin mutations.has? 0= if  0 exit  then
       you.depth 0= by-day? and  clock rules.thirst-every and 0= 0= and
     ;
@@ -50,20 +50,20 @@ module time
     you.water 4 u< if  log.thirsty log.note  then
   ;
 
-  : heal ( thing -- )
-    : interval ( thing -- turns )
+  : heal ( thing -- ) \ HP back over time
+    : interval ( thing -- turns ) \ turns between heals
       thing mutations.regrowth mutations.has? if  rules.heal-every 4 u/ exit  then
       rules.heal-every
     ;
-    : parched? ( thing -- flag )    thing things.you =  you.water 0= and ;
+    : parched? ( thing -- flag )    thing things.you =  you.water 0= and ; \ you, without water
 
     thing interval every? 0= if  exit  then
     thing parched? if  exit  then
     thing things.hp  thing kinds.hp things.stat  u< if  thing things.hp 1+  thing things.hp!  then
   ;
 
-  : refresh ( thing -- )
-    : interval ( thing -- turns )
+  : refresh ( thing -- ) \ MP back over time
+    : interval ( thing -- turns ) \ turns between MP
       thing mutations.still-mind mutations.has? if  rules.mp-every 2 u/ exit  then
       rules.mp-every
     ;
@@ -72,9 +72,9 @@ module time
     thing things.mp  thing kinds.mp things.stat  u< if  thing things.mp 1+  thing things.mp!  then
   ;
 
-  : suffer ( thing -- )
-    : worn ( thing -- )
-      : bit ( thing condition -- )
+  : suffer ( thing -- ) \ conditions take their toll
+    : worn ( thing -- ) \ conditions may wear off
+      : bit ( thing condition -- ) \ one condition may wear off
         thing condition afflicted? 0= if  exit  then
         rules.wear-off dice.chance? 0= if  exit  then
         thing things.conditions  condition -1 xor and  thing things.conditions!
@@ -92,8 +92,8 @@ module time
     thing worn
   ;
 
-  : lull ( -- )
-    : sleepy? ( thing -- flag )
+  : lull ( -- ) \ sleep by the half of the day
+    : sleepy? ( thing -- flag ) \ rests in this half
       thing things.kind-of kinds.mindless kinds.trait? if  0 exit  then
       thing things.kind-of kinds.nocturnal kinds.trait?  by-day? =
     ;
@@ -105,10 +105,10 @@ module time
     next
   ;
 
-  : pass ( -- )
-    : bodies ( -- )
-      : renewing? ( -- flag )       rules.heal-every 4 u/  rules.mp-every 2 u/  min  every? ;
-      : renew ( -- )
+  : pass ( -- ) \ one turn of the world
+    : bodies ( -- ) \ heal, refresh and suffer
+      : renewing? ( -- flag )       rules.heal-every 4 u/  rules.mp-every 2 u/  min  every? ; \ a turn anyone may renew
+      : renew ( -- ) \ heal and refresh everyone
         things.all for thing
           thing things.here? if  thing heal  thing refresh  then
         next
@@ -119,7 +119,7 @@ module time
         thing things.here? if  thing suffer  then
       next
     ;
-    : parch ( -- )
+    : parch ( -- ) \ thirst hurts you
       you.water 0= 0= if  exit  then
       rules.parch-every every? 0= if  exit  then
       things.none things.you 1 fight.wound

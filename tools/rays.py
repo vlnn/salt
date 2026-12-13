@@ -104,7 +104,7 @@ def choice(distance: int) -> str:
 def source() -> str:
     every = reaches()
     body = "".join(tables(distance) for distance in every)
-    pick = "\n  : choose ( reach -- )\n" + "".join(choice(distance) for distance in every) + "    0 to count\n  ;\nend bank 0\n"
+    pick = "\n  : choose ( reach -- ) \\ tables for one reach\n" + "".join(choice(distance) for distance in every) + "    0 to count\n  ;\nend bank 0\n"
     return HEAD.format(raised=RAISED) + body + pick
 
 

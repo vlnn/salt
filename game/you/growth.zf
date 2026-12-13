@@ -14,17 +14,17 @@ include ../life/things.zf
 include you.zf
 
 module growth
-  : most-hp ( -- n )                you.grit rules.hp-a-grit *  you.level rules.hp-a-level * + ;
-  : most-mp ( -- n )                you.ego rules.mp-an-ego *  you.level rules.mp-a-level * + ;
-  : needed ( -- n )                 you.level rules.experience-a-level * ;
+  : most-hp ( -- n )                you.grit rules.hp-a-grit *  you.level rules.hp-a-level * + ; \ your HP cap
+  : most-mp ( -- n )                you.ego rules.mp-an-ego *  you.level rules.mp-a-level * + ; \ your MP cap
+  : needed ( -- n )                 you.level rules.experience-a-level * ; \ experience to the next level
 
-  : refresh ( -- )
+  : refresh ( -- ) \ caps into your row
     most-hp  kinds.you kinds.hp kinds.field c!
     most-mp  kinds.you kinds.mp kinds.field c!
   ; noinline
 
-  : rise ( -- )
-    : gains ( level -- )
+  : rise ( -- ) \ gain a level
+    : gains ( level -- ) \ stat point or mutation
       level 2 umod 0= if  screens.stat-point  then
       level 3 umod 0= if  screens.new-mutation  then
     ;
@@ -37,7 +37,7 @@ module growth
     you.level gains
   ; noinline
 
-  : slain ( kind -- )
+  : slain ( kind -- ) \ experience from a kill
     kind kinds.tier kinds.of 1+  rules.experience-a-tier *  +to you.experience
     begin
       you.experience needed u<  you.level rules.top-level u< 0=  or 0=

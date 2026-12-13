@@ -35,9 +35,9 @@ module powers
   0 value marked-clock bank 4
   255 value marked bank 4
 
-  : ahead ( spot heading -- spot )
-    : inside? ( row column -- flag )   row zone.height u<  column zone.width u<  and ;
-    : at? ( row column -- spot )
+  : ahead ( spot heading -- spot ) \ next spot along a heading
+    : inside? ( row column -- flag )   row zone.height u<  column zone.width u<  and ; \ within the zone
+    : at? ( row column -- spot ) \ spot or nowhere
       row column inside? 0= if  nowhere exit  then
       row column zone.spot-at
     ;
@@ -46,10 +46,10 @@ module powers
     spot zone.row heading world.dy +  spot zone.column heading world.dx +  at?
   ; noinline
 
-  : along ( n heading -- spot )     you.spot  n times  heading ahead  next ;
+  : along ( n heading -- spot )     you.spot  n times  heading ahead  next ; \ n spots from you
 
-  : flame ( heading -- )
-    : lick ( spot -- )
+  : flame ( heading -- ) \ flame hands
+    : lick ( spot -- ) \ burn whoever is there
       spot things.empty? if  exit  then
       things.you  spot things.at  fight.scorch
     ;
@@ -62,8 +62,8 @@ module powers
     next
   ; noinline
 
-  : blink ( heading -- )
-    : free? ( spot -- flag )
+  : blink ( heading -- ) \ blink
+    : free? ( spot -- flag ) \ a spot to land on
       spot nowhere = if  0 exit  then
       spot zone.open? 0= if  0 exit  then
       spot things.empty? 0= if  0 exit  then
@@ -79,8 +79,8 @@ module powers
     next
   ; noinline
 
-  : beguile ( heading -- )
-    : one ( thing -- )
+  : beguile ( heading -- ) \ beguile
+    : one ( thing -- ) \ the only follower
       thing things.none = if  log.no-one log.note exit  then
       things.others for other
         other things.follower things.unmark
@@ -88,7 +88,7 @@ module powers
       thing things.follower things.mark
       log.follows log.note
     ;
-    : at ( spot -- thing )
+    : at ( spot -- thing ) \ who is there
       spot nowhere = if  things.none exit  then
       spot things.at
     ;
@@ -96,8 +96,8 @@ module powers
     1 heading along at one
   ; noinline
 
-  : sunder ( -- )
-    : nearest ( -- thing )
+  : sunder ( -- ) \ sunder mind
+    : nearest ( -- thing ) \ a hostile you see
       things.none
       things.others for thing
         thing things.here? if
@@ -105,7 +105,7 @@ module powers
         then
       next
     ;
-    : hurt ( thing -- )
+    : hurt ( thing -- ) \ past armour, by level
       thing things.none = if  log.no-one log.note exit  then
       things.you thing  rules.sunder-die dice.roll 1+  you.level 3 u/ +  fight.wound
     ;
@@ -113,8 +113,8 @@ module powers
     nearest hurt
   ; noinline
 
-  : force-wall ( heading -- )
-    : raise ( spot -- )
+  : force-wall ( heading -- ) \ force wall
+    : raise ( spot -- ) \ one spot of wall
       spot nowhere = if  exit  then
       spot things.empty? 0= if  exit  then
       spot zone.open? 0= if  exit  then
@@ -127,7 +127,7 @@ module powers
     next
   ; noinline
 
-  : dread ( -- )
+  : dread ( -- ) \ dread
     log.dreads log.note
     things.others for thing
       thing things.here? if
@@ -138,8 +138,8 @@ module powers
     next
   ; noinline
 
-  : foresee ( -- )
-    : copy ( source target n -- )   n times  source i + c@  target i + c!  next ;
+  : foresee ( -- ) \ foresight: mark the moment
+    : copy ( source target n -- )   n times  source i + c@  target i + c!  next ; \ bytes into the mark
 
     log.marks log.note
     things.records mark things.table-bytes copy
@@ -150,8 +150,8 @@ module powers
     0 to marked
   ; noinline
 
-  : recall? ( -- flag )
-    : copy ( source target n -- )   n times  source i + c@  target i + c!  next ;
+  : recall? ( -- flag ) \ death takes you back to the mark
+    : copy ( source target n -- )   n times  source i + c@  target i + c!  next ; \ bytes out of the mark
 
     marked if  0 exit  then
     marked-zone you.zone = 0= if  0 exit  then
@@ -164,25 +164,25 @@ module powers
     -1
   ; noinline
 
-  : forget ( -- )                   255 to marked ;
+  : forget ( -- )                   255 to marked ; \ drop the mark
 
-  : use ( mutation -- spent )
-    : paid? ( mutation -- flag )
+  : use ( mutation -- spent ) \ spend MP on a mutation
+    : paid? ( mutation -- flag ) \ pay MP or say why not
       things.you things.mp  mutation mutations.cost  u< if  log.no-mp log.note 0 exit  then
       things.you things.mp  mutation mutations.cost -  things.you things.mp!
       -1
     ;
-    : aimed ( mutation heading -- )
+    : aimed ( mutation heading -- ) \ a power with a heading
       mutation mutations.flame = if  heading flame exit  then
       mutation mutations.blink = if  heading blink exit  then
       mutation mutations.beguile = if  heading beguile exit  then
       heading force-wall
     ;
-    : aimed? ( mutation -- flag )
+    : aimed? ( mutation -- flag ) \ needs a heading
       mutation mutations.flame =  mutation mutations.blink = or
       mutation mutations.beguile = or  mutation mutations.force-wall = or
     ;
-    : unaimed ( mutation -- )
+    : unaimed ( mutation -- ) \ a power without one
       mutation mutations.far-sight = if  -1 to sight.far  log.sees-all log.note exit  then
       mutation mutations.sunder = if  sunder exit  then
       mutation mutations.dread = if  dread exit  then

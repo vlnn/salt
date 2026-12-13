@@ -83,12 +83,12 @@ module log
     z" You feel better." z" Your mind clears."
   ; bank 3
 
-  : nth ( table n -- addr )
-    : past ( addr -- addr )         begin  dup c@  while  1+  repeat  1+ ;
+  : nth ( table n -- addr ) \ nth string of a table
+    : past ( addr -- addr )         begin  dup c@  while  1+  repeat  1+ ; \ skip one string
     table  n times  past  next
   ; noinline
 
-  : say ( addr -- )
+  : say ( addr -- ) \ print, clipped to the row
     begin  dup c@  while
       text.col widest u< if  dup c@ emit  then
       1+
@@ -96,25 +96,25 @@ module log
     drop
   ; noinline
 
-  : capital ( char -- char )
+  : capital ( char -- char ) \ upper case of a letter
     char 'a' - 26 u< if  char 32 - exit  then
     char
   ; noinline
 
-  : copy ( source target -- )
+  : copy ( source target -- ) \ one row of 32 bytes
     32 times
       source i + c@  target i + c!
     next
   ; noinline
 
-  : said ( addr -- )
+  : said ( addr -- ) \ print, capitalised
     dup c@ capital emit
     1+ say
   ; noinline
 
-  : line ( -- )
-    : row-up ( row -- )
-      : lines ( from target -- )
+  : line ( -- ) \ scroll up for a new message
+    : row-up ( row -- ) \ one row up
+      : lines ( from target -- ) \ its eight pixel lines
         8 times
           from i screen.row-below * +  target i screen.row-below * +  copy
         next
@@ -123,7 +123,7 @@ module log
       row 1+ 0 screen.pixels  row 0 screen.pixels  lines
       row 1+ 0 screen.colour  row 0 screen.colour  copy
     ;
-    : wipe ( -- )
+    : wipe ( -- ) \ blank the bottom row
       8 times
         bottom 0 screen.pixels  i screen.row-below * +  32 walk  0 swap c!  next
       next
@@ -137,89 +137,89 @@ module log
     bottom 0 at
   ; noinline
 
-  : legend-name ( thing -- )
-    : syllable ( n -- )             syllables  n 7 and  nth say ;
+  : legend-name ( thing -- ) \ a legend's built name
+    : syllable ( n -- )             syllables  n 7 and  nth say ; \ one syllable
 
-    : capital-syllable ( n -- )     syllables  n 7 and  nth said ;
-    : spell ( seed -- )             seed 256 u/ capital-syllable  seed 16 u/ syllable  seed syllable ;
+    : capital-syllable ( n -- )     syllables  n 7 and  nth said ; \ the first syllable
+    : spell ( seed -- )             seed 256 u/ capital-syllable  seed 16 u/ syllable  seed syllable ; \ three syllables
 
     thing things.kind-of 200 + world.seed-of spell
   ; noinline
 
-  : name ( thing -- )
+  : name ( thing -- ) \ what to call a thing
     thing things.legend things.marked? if  thing legend-name exit  then
     kind-names  thing things.kind-of  nth say
   ; noinline
 
-  : subject ( thing -- )
+  : subject ( thing -- ) \ name opening a sentence
     thing things.you = if  z" You" say exit  then
     thing things.legend things.marked? if  thing legend-name exit  then
     kind-names  thing things.kind-of  nth said
   ; noinline
 
-  : verb ( thing addr -- )
+  : verb ( thing addr -- ) \ agrees with its subject
     space  addr say
     thing things.you = 0= if  's' emit  then
     space
   ; noinline
 
-  : strikes ( striker target n -- )
+  : strikes ( striker target n -- ) \ a hit, in words
     line
     striker subject  striker z" hit" verb  target name
     n 0= if  z"  in vain" say exit  then
     z"  for " say  n u.
   ; noinline
 
-  : misses ( striker target -- )
+  : misses ( striker target -- ) \ a miss, in words
     line
     striker subject
     striker things.you = if  z"  miss " say  else  z"  misses " say  then
     target name
   ; noinline
 
-  : dies ( thing -- )
+  : dies ( thing -- ) \ a death, in words
     line
     thing subject  z"  dies." say
   ; noinline
 
-  : note ( n -- )
+  : note ( n -- ) \ a stock message
     line
     notes n nth say
   ; noinline
 
-  : takes ( item -- )
+  : takes ( item -- ) \ an item taken
     line
     z" You take the " say  item-names item nth say
   ; noinline
 
-  : gathers ( kind -- )
+  : gathers ( kind -- ) \ a plant gathered
     line
     z" You gather the " say  kind-names kind nth say
   ; noinline
 
-  : rises ( level -- )
+  : rises ( level -- ) \ a level reached
     line
     z" You reach level " say  level u.
   ; noinline
 
-  : pack-full ( -- )                full-pack note ;
+  : pack-full ( -- )                full-pack note ; \ no room in the pack
 
-  : redo ( -- )
+  : redo ( -- ) \ blank the bottom row for a remark
     bottom 0 at  ink to text.attr  widest spaces
     bottom 0 at
   ; noinline
 
-  : remark ( n -- )                 remarks n nth say ;
+  : remark ( n -- )                 remarks n nth say ; \ a looking remark
 
-  : describe ( spot -- )
-    : creature ( thing -- )
-      : attitude ( thing -- )
+  : describe ( spot -- ) \ what is under the cursor
+    : creature ( thing -- ) \ who stands there
+      : attitude ( thing -- ) \ hostile, friendly, neutral or ripe
         thing things.kind-of kinds.gathered kinds.trait? if  ripe remark exit  then
         thing factions.hostile? if  hostile remark exit  then
         thing factions.friendly? if  friendly remark exit  then
         neutral remark
       ;
-      : state ( thing -- )
+      : state ( thing -- ) \ legend, asleep, hurt
         thing things.legend things.marked? if  a-legend remark  then
         thing things.asleep things.marked? if  asleep remark  then
         thing things.hp 2*  thing kinds.hp things.stat  u< if  hurt remark  then
@@ -230,7 +230,7 @@ module log
       thing attitude
       thing state
     ;
-    : ground ( spot -- )            terrain-names  spot zone.terrain  nth said ;
+    : ground ( spot -- )            terrain-names  spot zone.terrain  nth said ; \ the terrain's name
 
     redo
     spot sight.seen? if

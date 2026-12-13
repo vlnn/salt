@@ -23,36 +23,36 @@ module frozen
 
   create store store-bytes allot bank 7
 
-  : slot ( zone -- n )
+  : slot ( zone -- n ) \ zone's place in the store
     zone world.stratum 0= if  zone exit  then
     zone world.site 3 *  zone world.stratum +  1-  world.zones-a-stratum +
   ;
 
-  : count-at ( zone -- addr )       slot slot-bytes *  store + ;
-  : record ( zone n -- addr )       zone count-at 1+  n record-bytes * + ;
+  : count-at ( zone -- addr )       slot slot-bytes *  store + ; \ zone's count byte
+  : record ( zone n -- addr )       zone count-at 1+  n record-bytes * + ; \ zone's nth record
 
-  : never? ( zone -- flag )         count-at c@ 0= ;
+  : never? ( zone -- flag )         count-at c@ 0= ; \ never thawed
 
-  : melt ( -- )
+  : melt ( -- ) \ empty store for a new run
     slots times
       0  store i slot-bytes * +  c!
     next
   ;
 
-  : kept ( zone -- n )              count-at c@ 1- ;
+  : kept ( zone -- n )              count-at c@ 1- ; \ things kept for a zone
 
-  : keep ( zone -- )
-    : keepable? ( thing -- flag )
+  : keep ( zone -- ) \ freeze a zone's things
+    : keepable? ( thing -- flag ) \ here and not following
       thing things.here? 0= if  0 exit  then
       thing things.follower things.marked? 0=
     ;
-    : put ( thing addr -- )
+    : put ( thing addr -- ) \ one thing into a record
       thing things.kind-of    addr kind + c!
       thing things.place      addr place + !
       thing things.hp         addr hp + c!
       thing things.carries    addr carries + c!
     ;
-    : add ( thing zone -- )
+    : add ( thing zone -- ) \ append a record
       thing  zone  zone kept  record  put
       zone kept 2 +  zone count-at c!
     ;
@@ -63,9 +63,9 @@ module frozen
     next
   ;
 
-  : restore ( zone -- )
-    : revive ( addr -- )
-      : fill ( addr thing -- )
+  : restore ( zone -- ) \ thaw a zone's things
+    : revive ( addr -- ) \ one thing back
+      : fill ( addr thing -- ) \ its HP and loot
         addr hp + c@       thing things.hp!
         addr carries + c@  thing things.carries!
       ;
@@ -80,7 +80,7 @@ module frozen
     next
   ; noinline
 
-  : wake ( zone -- )
+  : wake ( zone -- ) \ first visit or return
     zone never? if  zone dwellers.draw  zone quests.settle exit  then
     zone restore
   ;

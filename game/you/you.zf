@@ -49,20 +49,20 @@ module you
 
   1 constant died   2 constant woke   3 constant silenced   4 constant shared
 
-  : zone ( -- zone )                place world.zone-of  depth world.zones-a-stratum * + ;
-  : spot ( -- spot )                place world.spot-of ;
-  : done? ( -- flag )               ending 0= 0= ;
+  : zone ( -- zone )                place world.zone-of  depth world.zones-a-stratum * + ; \ where you are
+  : spot ( -- spot )                place world.spot-of ; \ where in the zone
+  : done? ( -- flag )               ending 0= 0= ; \ the run is over
 
   0 value resting                 \ turns of rest still to come
   255 value companion             \ the kind of your follower while you cross
   0 value companion-hp
 
-  : settle ( -- )
+  : settle ( -- ) \ thing 0 to your place
     spot things.empty? 0= if  spot things.at things.forget  then
     things.you spot things.move
   ; noinline
 
-  : part ( -- )
+  : part ( -- ) \ remember your follower
     things.others for thing
       thing things.here?  thing things.follower things.marked?  and if
         thing things.kind-of to companion
@@ -71,19 +71,19 @@ module you
     next
   ; noinline
 
-  : neighbour ( heading -- thing )
+  : neighbour ( heading -- thing ) \ who is beside you
     place heading world.ends? if  things.none exit  then
     place heading world.beside world.zone-of  place world.zone-of = 0= if  things.none exit  then
     place heading world.beside world.spot-of things.at
   ;
 
-  : rejoin ( -- )
-    : join ( thing -- )
+  : rejoin ( -- ) \ your follower comes along
+    : join ( thing -- ) \ its HP back
       thing things.none = if  exit  then
       companion-hp thing things.hp!
       255 to companion
     ;
-    : beside ( heading -- )
+    : beside ( heading -- ) \ next to you, if there is room
       heading neighbour things.none = 0= if  exit  then
       companion 255 = if  exit  then
       place heading world.ends? if  exit  then
@@ -96,7 +96,7 @@ module you
     255 to companion
   ; noinline
 
-  : arrive ( -- )
+  : arrive ( -- ) \ entering a zone
     zone zone.thaw
     settle
     sight.forget
@@ -109,12 +109,12 @@ module you
     view.forget
   ; noinline
 
-  : leave ( -- )
+  : leave ( -- ) \ leaving a zone
     part
     zone.freeze
   ; noinline
 
-  : climb ( strata -- turns )
+  : climb ( strata -- turns ) \ up or down a stratum
     leave
     strata +to depth
     arrive
@@ -122,20 +122,20 @@ module you
     1
   ; noinline
 
-  : stairs ( -- turns )
+  : stairs ( -- turns ) \ take the stairs here
     spot zone.terrain zone.down = if  1 climb exit  then
     spot zone.terrain zone.up = if  -1 climb exit  then
     log.no-stairs log.note
     0
   ; noinline
 
-  : bump ( thing there -- turns )
-    : burst ( thing -- )
+  : bump ( thing there -- turns ) \ stepping into someone
+    : burst ( thing -- ) \ a sporepuff bursts
       log.bursts log.note
       things.you time.confused time.afflict
       thing things.forget
     ;
-    : swap-with ( thing -- )
+    : swap-with ( thing -- ) \ trade places
       things.you thing things.trade
       log.swaps log.note
     ;
@@ -148,21 +148,21 @@ module you
     1
   ; noinline
 
-  : step ( heading -- turns )
-    : cross ( there -- turns )
+  : step ( heading -- turns ) \ a move along a heading
+    : cross ( there -- turns ) \ into the next zone
       leave
       there to place
       arrive
       1
     ;
-    : walk-to ( there -- turns )
+    : walk-to ( there -- turns ) \ within the zone
       there world.spot-of zone.open? 0= if  0 exit  then
       there to place
       settle
       spot zone.terrain zone.brine = if  2 exit  then
       1
     ;
-    : onto ( there -- turns )
+    : onto ( there -- turns ) \ where the step lands
       there world.zone-of  place world.zone-of = 0= if
         depth if  0 exit  then
         there cross exit
@@ -176,7 +176,7 @@ module you
     place heading world.beside onto
   ; noinline
 
-  : watched? ( -- flag )
+  : watched? ( -- flag ) \ a hostile in sight
     things.others for thing
       thing things.here? if
         thing factions.hostile?  thing things.spot sight.seen?  and if  -1 exit  then
@@ -185,15 +185,15 @@ module you
     0
   ; noinline
 
-  : rest-on ( -- turns )
+  : rest-on ( -- turns ) \ one turn of rest
     watched? if  0 to resting  0 exit  then
     -1 +to resting
     1
   ;
 
-  : obey ( char -- turns )
-    : talk ( -- turns )
-      : to-thing ( thing -- turns )
+  : obey ( char -- turns ) \ a key's command
+    : talk ( -- turns ) \ talk along a heading
+      : to-thing ( thing -- turns ) \ whoever is there
         thing things.none = if  log.no-one log.note 0 exit  then
         thing quests.talk
         1
@@ -201,8 +201,8 @@ module you
 
       screens.heading neighbour to-thing
     ;
-    : fight ( -- turns )
-      : at-thing ( thing -- turns )
+    : fight ( -- turns ) \ strike along a heading
+      : at-thing ( thing -- turns ) \ whoever is there
         thing things.none = if  log.no-one log.note 0 exit  then
         things.you thing fight.strike
         1
@@ -210,7 +210,7 @@ module you
 
       screens.heading neighbour at-thing
     ;
-    : rest ( -- turns )
+    : rest ( -- turns ) \ rest to the watch's end
       rules.watch  time.clock rules.watch 1- and  -  to resting
       log.rests log.note
       0
@@ -228,13 +228,13 @@ module you
     0
   ; noinline
 
-  : act ( -- turns )
+  : act ( -- turns ) \ your turn
     resting if  rest-on exit  then
     keys.wait obey
   ; noinline
 
-  : born ( -- )
-    : plain ( -- )
+  : born ( -- ) \ a new you
+    : plain ( -- ) \ your bare row of kinds
       kinds.you kinds.mutations kinds.field  0 swap !
       1 kinds.you kinds.might kinds.field c!
       1 kinds.you kinds.grace kinds.field c!

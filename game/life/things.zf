@@ -30,56 +30,56 @@ module things
   create records table-bytes allot
   create occupants occupant-bytes allot
 
-  : all ( -- first count )          0 count ;
-  : others ( -- first count )       1 count 1- ;
+  : all ( -- first count )          0 count ; \ everyone, you included
+  : others ( -- first count )       1 count 1- ; \ everyone but you
 
-  : field ( thing offset -- addr )  thing record-bytes *  records +  offset + ;
-  : of ( thing offset -- n )        field c@ ;
-  : of! ( n thing offset -- )       n  thing offset field  c! ;
+  : field ( thing offset -- addr )  thing record-bytes *  records +  offset + ; \ byte of a thing's record
+  : of ( thing offset -- n )        field c@ ; \ read a record byte
+  : of! ( n thing offset -- )       n  thing offset field  c! ; \ write a record byte
 
-  : kind-of ( thing -- kind )       kind-field of ;
-  : place ( thing -- cell )         place-field field @ ;
-  : place! ( cell thing -- )        place-field field ! ;
-  : hp ( thing -- n )               hp-field of ;
-  : hp! ( n thing -- )              hp-field of! ;
-  : mp ( thing -- n )               mp-field of ;
-  : mp! ( n thing -- )              mp-field of! ;
-  : conditions ( thing -- bits )    conditions-field of ;
-  : conditions! ( bits thing -- )   conditions-field of! ;
-  : carries ( thing -- item )       carries-field of ;
-  : carries! ( item thing -- )      carries-field of! ;
-  : name ( thing -- seed )          name-field of ;
-  : name! ( seed thing -- )         name-field of! ;
-  : here? ( thing -- flag )         kind-of none = 0= ;
-  : spot ( thing -- spot )          place spot-bits and ;
-  : marked? ( thing mark -- flag )  thing place  mark and  0= 0= ;
-  : mark ( thing mark -- )          thing place  mark or  thing place! ;
-  : unmark ( thing mark -- )        thing place  mark -1 xor and  thing place! ;
-  : stat ( thing offset -- n )      thing kind-of offset kinds.of ;
+  : kind-of ( thing -- kind )       kind-field of ; \ what it is
+  : place ( thing -- cell )         place-field field @ ; \ spot and marks
+  : place! ( cell thing -- )        place-field field ! ; \ set spot and marks
+  : hp ( thing -- n )               hp-field of ; \ hit points
+  : hp! ( n thing -- )              hp-field of! ; \ set hit points
+  : mp ( thing -- n )               mp-field of ; \ mutation points
+  : mp! ( n thing -- )              mp-field of! ; \ set mutation points
+  : conditions ( thing -- bits )    conditions-field of ; \ afflictions
+  : conditions! ( bits thing -- )   conditions-field of! ; \ set afflictions
+  : carries ( thing -- item )       carries-field of ; \ loot it drops
+  : carries! ( item thing -- )      carries-field of! ; \ set loot
+  : name ( thing -- seed )          name-field of ; \ legend's name seed
+  : name! ( seed thing -- )         name-field of! ; \ set legend's name seed
+  : here? ( thing -- flag )         kind-of none = 0= ; \ slot in use
+  : spot ( thing -- spot )          place spot-bits and ; \ spot without marks
+  : marked? ( thing mark -- flag )  thing place  mark and  0= 0= ; \ has the mark
+  : mark ( thing mark -- )          thing place  mark or  thing place! ; \ set a mark
+  : unmark ( thing mark -- )        thing place  mark -1 xor and  thing place! ; \ clear a mark
+  : stat ( thing offset -- n )      thing kind-of offset kinds.of ; \ from its kind's row
 
-  : at ( spot -- thing )            occupants + c@ ;
-  : empty? ( spot -- flag )         at none = ;
+  : at ( spot -- thing )            occupants + c@ ; \ who stands on a spot
+  : empty? ( spot -- flag )         at none = ; \ no one stands there
 
-  : forget ( thing -- )
+  : forget ( thing -- ) \ remove a thing
     none  thing spot occupants + c!
     none  thing kind-field of!
   ;
 
-  : move ( thing there -- )
+  : move ( thing there -- ) \ walk to a spot
     none  thing spot occupants + c!
     thing place  mark-bits and  there or  thing place!
     thing settle
   ;
 
-  : free ( -- thing )
+  : free ( -- thing ) \ an empty slot
     others for thing
       thing here? 0= if  thing exit  then
     next
     none
   ;
 
-  : add ( kind where -- thing )
-    : fill ( kind where thing -- thing )
+  : add ( kind where -- thing ) \ a new thing on a spot
+    : fill ( kind where thing -- thing ) \ write a new record
       kind thing kind-field of!
       where thing place!
       kind kinds.hp kinds.of  thing hp!
@@ -90,7 +90,7 @@ module things
       thing settle
       thing
     ;
-    : into ( kind where thing -- thing )
+    : into ( kind where thing -- thing ) \ fill unless full
       thing none = if  none exit  then
       kind where thing fill
     ;
@@ -98,17 +98,17 @@ module things
     kind where free into
   ; noinline
 
-  : clear ( -- )
+  : clear ( -- ) \ no things in the zone
     occupants zone.size walk  none swap c!  next
     others for thing
       none thing kind-field of!
     next
   ;
 
-  : settle ( thing -- )             thing  thing spot occupants + c! ;
+  : settle ( thing -- )             thing  thing spot occupants + c! ; \ record who stands where
 
-  : trade ( a b -- )
-    : exchange ( a there b here -- )
+  : trade ( a b -- ) \ swap two things' spots
+    : exchange ( a there b here -- ) \ swap, keeping marks
       a place mark-bits and  there or  a place!
       b place mark-bits and  here or  b place!
       a settle

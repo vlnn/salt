@@ -16,8 +16,8 @@ module dwellers
   8 constant tries
   255 constant nobody
 
-  : fits? ( kind zone -- flag )
-    : near? ( kind zone -- flag )
+  : fits? ( kind zone -- flag ) \ right biome and tier
+    : near? ( kind zone -- flag ) \ tier close to the zone's
       zone world.tier  kind kinds.tier kinds.of  u< if  0 exit  then
       zone world.tier  kind kinds.tier kinds.of 3 +  u<
     ;
@@ -27,8 +27,8 @@ module dwellers
     kind zone near?
   ;
 
-  : kind-for ( zone plants -- kind )
-    : wanted? ( kind zone plants -- flag )
+  : kind-for ( zone plants -- kind ) \ a kind for this zone
+    : wanted? ( kind zone plants -- flag ) \ plant or creature, as asked
       kind zone fits? 0= if  0 exit  then
       kind kinds.plant kinds.trait?  plants =
     ;
@@ -40,8 +40,8 @@ module dwellers
     nobody
   ; noinline
 
-  : spot ( -- spot )
-    : fit? ( spot -- flag )
+  : spot ( -- spot ) \ free ground for a dweller
+    : fit? ( spot -- flag ) \ open, empty, off the rim
       spot zone.terrain zone.salt = 0= if  0 exit  then
       spot things.empty? 0= if  0 exit  then
       spot zone.row 1- zone.height 2 - u<
@@ -55,8 +55,8 @@ module dwellers
     nobody
   ; noinline
 
-  : settle ( zone plants -- )
-    : put ( kind spot -- )
+  : settle ( zone plants -- ) \ place one dweller
+    : put ( kind spot -- ) \ add unless lost
       kind nobody = if  exit  then
       spot nobody = if  exit  then
       kind spot things.add drop
@@ -65,13 +65,13 @@ module dwellers
     zone plants kind-for  spot  put
   ; noinline
 
-  : group ( zone plants -- )
+  : group ( zone plants -- ) \ 2 to 5 dwellers
     dice.draw 3 and 2 +  times
       zone plants settle
     next
   ; noinline
 
-  : draw ( zone -- )
+  : draw ( zone -- ) \ creatures and plants of a new zone
     zone 0 group
     zone -1 group
   ;

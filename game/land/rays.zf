@@ -523,7 +523,7 @@ module rays
     4 3 2 1
   ; bank 0
 
-  : choose ( reach -- )
+  : choose ( reach -- ) \ tables for one reach
     reach 4 = if
       offsets-4 to offsets  rows-4 to rows
       columns-4 to columns  counts-4 to counts

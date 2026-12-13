@@ -41,25 +41,25 @@ module world
   1 value seed
   0 value here
 
-  : stratum ( zone -- n )           zones-a-stratum u/ ;
-  : surface ( zone -- zone )        zones-a-stratum 1- and ;
-  : band ( zone -- n )              width 1- and ;
-  : rank ( zone -- n )              surface width u/ ;
-  : under ( zone -- zone )          zones-a-stratum + ;
-  : over ( zone -- zone )           zones-a-stratum - ;
-  : tier ( zone -- n )              zone band 4 u/  zone stratum + ;
-  : seed-of ( zone -- seed )        1+ 40503 *  seed xor  1 or ;
+  : stratum ( zone -- n )           zones-a-stratum u/ ; \ how deep a zone lies
+  : surface ( zone -- zone )        zones-a-stratum 1- and ; \ the zone at the top
+  : band ( zone -- n )              width 1- and ; \ column of zones
+  : rank ( zone -- n )              surface width u/ ; \ row of zones
+  : under ( zone -- zone )          zones-a-stratum + ; \ the zone below
+  : over ( zone -- zone )           zones-a-stratum - ; \ the zone above
+  : tier ( zone -- n )              zone band 4 u/  zone stratum + ; \ how dangerous
+  : seed-of ( zone -- seed )        1+ 40503 *  seed xor  1 or ; \ each zone's own seed
 
-  : biome ( zone -- biome )
+  : biome ( zone -- biome ) \ what land a zone is
     zone stratum if  cave exit  then
     zone rules.village-zone = if  village exit  then
     rules.bands  zone band +  c@
   ;
 
-  : site-rank ( band -- rank )      seed-of 256 u/  height 1- and ;
-  : facing ( band -- rank )         site-rank 4 +  height 1- and ;
+  : site-rank ( band -- rank )      seed-of 256 u/  height 1- and ; \ where a band's site lies
+  : facing ( band -- rank )         site-rank 4 +  height 1- and ; \ a ruins band's second site
 
-  : site ( zone -- n )
+  : site ( zone -- n ) \ which site, if any
 
     zone band canyon-band u< if  no-site exit  then
     zone rank  zone band site-rank = if  zone band canyon-band - exit  then
@@ -68,63 +68,63 @@ module world
     no-site
   ;
 
-  : site? ( zone -- flag )          site no-site = 0= ;
+  : site? ( zone -- flag )          site no-site = 0= ; \ has caves under it
 
-  : site-zone ( site -- zone )
+  : site-zone ( site -- zone ) \ where a site lies
     site 8 u< if  site canyon-band +  dup site-rank width * + exit  then
     site 4 +  dup facing width * +
   ;
 
-  : dream ( given -- )              given 1 or to seed ;
+  : dream ( given -- )              given 1 or to seed ; \ seed a new world
 
-  : stairs-down? ( zone -- flag )
+  : stairs-down? ( zone -- flag ) \ leads deeper
     zone site no-site = if  0 exit  then
     zone stratum depth 1- u<
   ;
 
-  : stairs-up? ( zone -- flag )     stratum 0= 0= ;
+  : stairs-up? ( zone -- flag )     stratum 0= 0= ; \ leads up
 
-  : stairs-spot ( zone -- spot )
-    : row ( seed -- n )             256 u/ 7 and  4 + ;
-    : column ( seed -- n )          2 u/ 15 and  8 + ;
+  : stairs-spot ( zone -- spot ) \ where the stairs down stand
+    : row ( seed -- n )             256 u/ 7 and  4 + ; \ stairs row from the seed
+    : column ( seed -- n )          2 u/ 15 and  8 + ; \ stairs column from the seed
 
     zone seed-of row  zone.width *
     zone seed-of column  +
   ;
 
-  : across ( -- spots )             width zone.width * ;
-  : down ( -- spots )               height zone.height * ;
+  : across ( -- spots )             width zone.width * ; \ width of the land in spots
+  : down ( -- spots )               height zone.height * ; \ height of the land in spots
 
-  : east ( place -- n )             across 1- and ;
-  : south ( place -- n )            across u/ ;
-  : place-at ( east south -- place )   south across *  east + ;
+  : east ( place -- n )             across 1- and ; \ spots from the west edge
+  : south ( place -- n )            across u/ ; \ spots from the north edge
+  : place-at ( east south -- place )   south across *  east + ; \ place from its coordinates
 
-  : zone-of ( place -- zone )
+  : zone-of ( place -- zone ) \ zone holding a place
     place south zone.height u/ width *
     place east zone.width u/ +
   ;
 
-  : spot-of ( place -- spot )
+  : spot-of ( place -- spot ) \ place within its zone
     place south zone.height 1- and  zone.width *
     place east zone.width 1- and +
   ;
 
-  : middle-of ( zone -- place )
+  : middle-of ( zone -- place ) \ centre of a zone
     zone band zone.width *  zone.width 2 u/ +
     zone rank zone.height *  zone.height 2 u/ +
     place-at
   ;
 
-  : headings ( -- first count )     0 nowhere ;
-  : dx ( heading -- n )             3 umod 1- ;
-  : dy ( heading -- n )             3 u/ 1- ;
+  : headings ( -- first count )     0 nowhere ; \ all nine headings
+  : dx ( heading -- n )             3 umod 1- ; \ east step of a heading
+  : dy ( heading -- n )             3 u/ 1- ; \ south step of a heading
 
-  : ends? ( from heading -- flag )
+  : ends? ( from heading -- flag ) \ steps off the world
     from east  heading dx +  across u< 0=
     from south heading dy +  down u< 0=  or
   ;
 
-  : beside ( from heading -- place )
+  : beside ( from heading -- place ) \ neighbouring place
     from east  heading dx +
     from south heading dy +
     place-at

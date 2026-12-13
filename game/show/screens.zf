@@ -49,35 +49,35 @@ module screens
     z" The sleeper dreams of rain."
   ; bank 3
 
-  : ask ( question -- char )
+  : ask ( question -- char ) \ a question, then a key
     log.line  questions question log.nth log.say
     keys.wait
   ; noinline
 
-  : heading ( -- heading )          which-way ask keys.heading-of ;
-  : digit ( char -- n )             '1' - ;
+  : heading ( -- heading )          which-way ask keys.heading-of ; \ ask which way
+  : digit ( char -- n )             '1' - ; \ key to number from 0
 
-  : page ( -- )                     plain to text.attr  cls ;
-  : back ( -- )
+  : page ( -- )                     plain to text.attr  cls ; \ a blank screen
+  : back ( -- ) \ the zone again
     view.clear
     status.forget
   ;
 
-  : raise-stat ( n -- )
+  : raise-stat ( n -- ) \ one more in a stat
     n 0 = if  kinds.you kinds.might kinds.field dup c@ 1+ swap c! exit  then
     n 1 = if  kinds.you kinds.grace kinds.field dup c@ 1+ swap c! exit  then
     n 2 = if  1 +to you.grit exit  then
     n 3 = if  1 +to you.ego  then
   ; noinline
 
-  : stat-point ( -- )
+  : stat-point ( -- ) \ a level's stat point
     begin  raise ask digit dup 4 u< 0= while  drop  repeat
     raise-stat
     growth.refresh
   ; noinline
 
-  : new-mutation ( -- )
-    : lacking ( -- mutation )
+  : new-mutation ( -- ) \ one of three offered
+    : lacking ( -- mutation ) \ a mutation you lack
       begin
         mutations.count dice.roll
         mutations.yours over mutations.of?
@@ -85,27 +85,27 @@ module screens
         drop
       repeat
     ;
-    : offer ( a b c -- )
+    : offer ( a b c -- ) \ list the three
       log.line
       z" 1 " log.say  log.mutation-names a log.nth log.say
       z"  2 " log.say  log.mutation-names b log.nth log.say
       log.line
       z" 3 " log.say  log.mutation-names c log.nth log.say
     ;
-    : pick ( a b c -- )
+    : pick ( a b c -- ) \ take the chosen one
       begin  choose ask digit dup 3 u< 0= while  drop  repeat
       dup 0= if  drop a mutations.gain exit  then
       1 = if  b mutations.gain exit  then
       c mutations.gain
     ;
 
-    : offered ( a b c -- )          a b c offer  a b c pick ;
+    : offered ( a b c -- )          a b c offer  a b c pick ; \ offer, then pick
 
     lacking lacking lacking offered
   ; noinline
 
-  : pack ( -- spent )
-    : row ( slot -- )
+  : pack ( -- spent ) \ the pack screen
+    : row ( slot -- ) \ one pack slot
       slot 2 + 2 at
       'A' slot + emit  space
       log.item-names  you.pack slot + c@  log.nth type
@@ -123,8 +123,8 @@ module screens
     -1
   ; noinline
 
-  : powers ( -- spent )
-    : row ( mutation -- )
+  : powers ( -- spent ) \ the mutations screen
+    : row ( mutation -- ) \ one mutation and its cost
       mutation 2 + 2 at
       'A' mutation + emit  space
       log.mutation-names mutation log.nth type
@@ -142,7 +142,7 @@ module screens
     powers.use
   ; noinline
 
-  : title ( -- )
+  : title ( -- ) \ the title screen
     page
     bright to text.attr
     6 12 at  titles 0 log.nth type
@@ -155,22 +155,22 @@ module screens
     keys.wait drop
   ; noinline
 
-  : birth ( -- )
-    : stats ( -- )
+  : birth ( -- ) \ making a character
+    : stats ( -- ) \ the four stats
       4 2 at  z" might " type  kinds.you kinds.might kinds.of u.
       z" grace " type  kinds.you kinds.grace kinds.of u.
       z" grit " type  you.grit u.
       z" ego " type  you.ego u.
     ;
-    : points ( -- )
+    : points ( -- ) \ spend the birth points
       rules.birth-points times
         stats
         begin  spread ask digit dup 4 u< 0= while  drop  repeat
         raise-stat
       next
     ;
-    : choices ( -- )
-      : row ( mutation -- )
+    : choices ( -- ) \ pick the birth mutations
+      : row ( mutation -- ) \ one mutation, in two columns
         mutation u2/ 7 +  mutation 1 and 16 *  at
         'A' mutation + emit space  log.mutation-names mutation log.nth type
       ;
@@ -193,7 +193,7 @@ module screens
     back
   ; noinline
 
-  : epitaph ( -- )
+  : epitaph ( -- ) \ the end screen
     page
     bright to text.attr
     8 2 at  endings you.ending 1- log.nth type

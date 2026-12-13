@@ -58,34 +58,34 @@ module sight
 
   bytes: masks   1 2 4 8 16 32 64 128 ;
 
-  : byte ( spot -- addr )           8 u/ ; resident
-  : mask ( spot -- bit )            7 and masks + c@ ; resident
-  : seen? ( spot -- flag )          seen  spot byte +  c@  spot mask and  0= 0= ; resident
-  : remembered? ( spot -- flag )    remembered  spot byte +  c@  spot mask and  0= 0= ; resident
-  : see ( spot -- )                 seen spot byte +  dup c@  spot mask or  swap c! ;
+  : byte ( spot -- addr )           8 u/ ; resident \ byte of a bit map
+  : mask ( spot -- bit )            7 and masks + c@ ; resident \ bit within the byte
+  : seen? ( spot -- flag )          seen  spot byte +  c@  spot mask and  0= 0= ; resident \ in sight now
+  : remembered? ( spot -- flag )    remembered  spot byte +  c@  spot mask and  0= 0= ; resident \ seen this visit
+  : see ( spot -- )                 seen spot byte +  dup c@  spot mask or  swap c! ; \ mark in sight
 
-  : forget ( -- )                   remembered bits-bytes walk  0 swap c!  next ;
+  : forget ( -- )                   remembered bits-bytes walk  0 swap c!  next ; \ a new zone, nothing remembered
 
-  : opaque? ( spot -- flag )         zone.terrain blocking + c@ 0= 0= ;
+  : opaque? ( spot -- flag )         zone.terrain blocking + c@ 0= 0= ; \ blocks a line of sight
 
-  : ² ( n -- n² )                   farthest + cells squares + @ ;
-  : edge² ( reach -- n )            reach reach * reach + ;
+  : ² ( n -- n² )                   farthest + cells squares + @ ; \ square from the table
+  : edge² ( reach -- n )            reach reach * reach + ; \ rim of a reach's disc
 
-  : apart² ( a b -- n )
+  : apart² ( a b -- n ) \ distance squared
     a zone.row  b zone.row  -  ²
     a zone.column  b zone.column  -  ²  +
   ;
 
-  : within? ( a b reach -- flag )   a b apart²  reach edge²  1+ u< ;
+  : within? ( a b reach -- flag )   a b apart²  reach edge²  1+ u< ; \ inside a reach's disc
 
-  : distance ( a b -- n )
+  : distance ( a b -- n ) \ steps between spots
     a zone.row  b zone.row  -  abs
     a zone.column  b zone.column  -  abs
     max
   ; noinline
 
-  : reach-of ( thing -- n )
-    : by-watch ( -- n )
+  : reach-of ( thing -- n ) \ how far a thing sees
+    : by-watch ( -- n ) \ reach by time and depth
       you.depth if  rules.reach-beneath exit  then
       rules.reaches time.watch + c@
     ;
@@ -94,8 +94,8 @@ module sight
     by-watch
   ; noinline
 
-  : aim ( from goal -- )
-    : sign ( n -- step )            n 0 < if  -1 exit  then  1 ;
+  : aim ( from goal -- ) \ start a Bresenham line
+    : sign ( n -- step )            n 0 < if  -1 exit  then  1 ; \ direction of a step
 
     from to reached
     goal zone.column from zone.column -  dup abs to run  sign to east
@@ -104,10 +104,10 @@ module sight
     run rise + to error
   ; noinline
 
-  : steps ( -- n )                  run  rise negate  max ;
+  : steps ( -- n )                  run  rise negate  max ; \ length of the line
 
-  : advance ( -- )
-    : step ( twice -- )
+  : advance ( -- ) \ one Bresenham step
+    : step ( twice -- ) \ move along run or rise
       twice rise < 0= if  rise +to error  east +to reached  then
       twice run > 0= if  run +to error  stride +to reached  then
     ;
@@ -115,7 +115,7 @@ module sight
     error 2* step
   ; noinline
 
-  : clear? ( from goal -- flag )
+  : clear? ( from goal -- flag ) \ nothing blocks the line
     from goal aim
     steps 1- 0 max times
       advance
@@ -124,24 +124,24 @@ module sight
     -1
   ; noinline
 
-  : sees? ( thing target -- flag )
+  : sees? ( thing target -- flag ) \ a creature sees its target
     thing things.spot  target things.spot  thing reach-of  within? 0= if  0 exit  then
     thing things.spot  target things.spot  clear?
   ; noinline
 
-  : sweep ( reach -- )
-    : inside? ( node -- flag )
+  : sweep ( reach -- ) \ walk the tree of rays
+    : inside? ( node -- flag ) \ node within the zone
       north  rays.rows node + c@ +  zone.height u<
       west  rays.columns node + c@ +  zone.width u<  and
     ;
-    : beyond ( node -- next )       node  rays.counts node + c@  + ;
-    : spot ( node -- spot )         centre  rays.offsets node cells + @  + ;
-    : reveal ( node spot -- next )
+    : beyond ( node -- next )       node  rays.counts node + c@  + ; \ skip a node's branch
+    : spot ( node -- spot )         centre  rays.offsets node cells + @  + ; \ node's spot in the zone
+    : reveal ( node spot -- next ) \ see it, stop at walls
       spot see
       spot opaque? if  node beyond exit  then
       node 1+
     ;
-    : visit ( node -- next )
+    : visit ( node -- next ) \ one node of the walk
       node inside? 0= if  node beyond exit  then
       node  node spot  reveal
     ;
@@ -154,8 +154,8 @@ module sight
     0  begin  dup rays.count u<  while  visit  repeat  drop
   ;
 
-  : look ( -- )
-    : keep ( -- )
+  : look ( -- ) \ what you see this turn
+    : keep ( -- ) \ remember what is seen
       bits-bytes times
         remembered i +  dup c@  seen i + c@ or  swap c!
       next

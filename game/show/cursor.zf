@@ -21,10 +21,10 @@ module cursor
   #78 constant paper
   7 constant white
 
-  : colour ( where -- addr )        where zone.row  where zone.column  screen.colour ;
+  : colour ( where -- addr )        where zone.row  where zone.column  screen.colour ; \ attribute of a spot's cell
 
-  : show ( -- )
-    : ink ( attr -- ink )
+  : show ( -- ) \ highlight the cursor
+    : ink ( attr -- ink ) \ ink that reads on white
       attr white and white = if  0 exit  then
       attr white and
     ;
@@ -33,11 +33,11 @@ module cursor
     under ink paper or  spot colour c!
   ;
 
-  : hide ( -- )                     under spot colour c! ;
+  : hide ( -- )                     under spot colour c! ; \ give back the colour
 
-  : move ( heading -- )
-    : inside? ( row column -- flag )   row zone.height u<  column zone.width u<  and ;
-    : onto ( row column -- )
+  : move ( heading -- ) \ along a heading
+    : inside? ( row column -- flag )   row zone.height u<  column zone.width u<  and ; \ within the zone
+    : onto ( row column -- ) \ move if inside
       row column inside? 0= if  exit  then
       row column zone.spot-at to spot
     ;
@@ -45,13 +45,13 @@ module cursor
     spot zone.row heading world.dy +  spot zone.column heading world.dx +  onto
   ;
 
-  : done? ( char -- flag )
+  : done? ( char -- flag ) \ L or SPACE
     char 'L' = if  -1 exit  then
     char 32 =
   ;
 
-  : look-around ( -- )
-    : step ( char -- )              char keys.heading-of world.nowhere = 0= if  char keys.heading-of move  then ;
+  : look-around ( -- ) \ the looking mode
+    : step ( char -- )              char keys.heading-of world.nowhere = 0= if  char keys.heading-of move  then ; \ move by key
 
     log.line  log.looking log.remark
     you.spot to spot

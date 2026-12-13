@@ -19,28 +19,28 @@ module factions
   \ who hates whom: a bit for each faction, by number
   bytes: enemies   8 8 16 3 4 64 32 0 ;
 
-  : of ( thing -- faction )         things.kind-of kinds.faction kinds.of ;
-  : standing ( faction -- n )
+  : of ( thing -- faction )         things.kind-of kinds.faction kinds.of ; \ a thing's faction
+  : standing ( faction -- n ) \ your signed standing
     you.standing faction + c@
     dup 128 and if  256 -  then
   ; noinline
-  : standing! ( n faction -- )      n -100 max 100 min  you.standing faction + c! ;
-  : shift ( n faction -- )          faction standing n +  faction standing! ;
+  : standing! ( n faction -- )      n -100 max 100 min  you.standing faction + c! ; \ clamp and keep standing
+  : shift ( n faction -- )          faction standing n +  faction standing! ; \ change standing by n
 
-  : hostile? ( thing -- flag )      of standing 0 < ;
-  : friendly? ( thing -- flag )     of standing 0 > ;
+  : hostile? ( thing -- flag )      of standing 0 < ; \ attacks you
+  : friendly? ( thing -- flag )     of standing 0 > ; \ likes you
 
-  : begin-standing ( -- )
+  : begin-standing ( -- ) \ standings at birth
     you.factions times
       rules.first-standing i + c@  you.standing i + c!
     next
   ; noinline
 
-  : slain ( kind -- )
-    : enemy? ( faction other -- flag )
+  : slain ( kind -- ) \ a kill shifts standings
+    : enemy? ( faction other -- flag ) \ factions at war
       enemies faction + c@  1 other times 2* next  and 0= 0=
     ;
-    : against ( faction -- )
+    : against ( faction -- ) \ blame for a kill
       rules.slaying-standing negate  faction shift
       you.factions times
         faction i enemy? if  rules.enemy-standing i shift  then

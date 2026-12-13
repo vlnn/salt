@@ -20,7 +20,7 @@ module status
   9 constant picture-bytes
   create old picture-bytes allot
 
-  : copy ( source target n -- )
+  : copy ( source target n -- ) \ n bytes
     n times
       source i + c@  target i + c!
     next
@@ -33,17 +33,17 @@ module status
   bytes: hour-colours   #46 #45 #42 #41 ; bank 3
   bytes: condition-letters   'P' 'B' 'C' 'A' 'S' ; bank 3
 
-  : word ( table n -- addr )
-    : past ( addr -- addr )         begin  dup c@  while  1+  repeat  1+ ;
+  : word ( table n -- addr ) \ nth word of a table
+    : past ( addr -- addr )         begin  dup c@  while  1+  repeat  1+ ; \ skip one word
     table  n times  past  next
   ; noinline
 
-  : coloured ( attr -- )            to text.attr ;
+  : coloured ( attr -- )            to text.attr ; \ set the attribute
 
-  : wipe ( row -- )                 row 0 at  plain coloured  32 spaces  row 0 at ;
+  : wipe ( row -- )                 row 0 at  plain coloured  32 spaces  row 0 at ; \ blank a status row
 
-  : health ( -- )
-    : low? ( -- flag )              things.you things.hp 4 *  things.you kinds.hp things.stat  u< ;
+  : health ( -- ) \ HP and MP
+    : low? ( -- flag )              things.you things.hp 4 *  things.you kinds.hp things.stat  u< ; \ under a quarter
 
     low? if  warning  else  plain  then coloured
     z" HP " type  things.you things.hp u.
@@ -51,27 +51,27 @@ module status
     z" MP " type  things.you things.mp u.
   ; noinline
 
-  : drams ( -- )
+  : drams ( -- ) \ water and level
     you.water 4 u< if  warning  else  plain  then coloured
     z" WATER " type  you.water u.
     plain coloured
     z" LV " type  you.level u.
   ; noinline
 
-  : hour ( -- )
+  : hour ( -- ) \ day and hour
     z" DAY " type  time.day u.
     hour-colours time.hour + c@ coloured
     hour-words time.hour word type
     plain coloured
   ; noinline
 
-  : place ( -- )
+  : place ( -- ) \ biome and tier
     space
     biome-words  you.zone world.biome  word type
     z"  T" type  you.zone world.tier u.
   ; noinline
 
-  : conditions ( -- )
+  : conditions ( -- ) \ a letter for each
     warning coloured
     5 times
       things.you things.conditions  1 i times 2* next  and if  condition-letters i + c@ emit  then
@@ -83,8 +83,8 @@ module status
   \ it differs, since drawing both rows costs 98,000 T-states
   create drawn picture-bytes allot
 
-  : picture ( -- )
-    : put ( n at -- )               n  drawn at + c! ;
+  : picture ( -- ) \ what the rows would show
+    : put ( n at -- )               n  drawn at + c! ; \ one byte of it
 
     things.you things.hp 0 put   things.you things.mp 1 put
     you.water 2 put              you.level 3 put
@@ -93,11 +93,11 @@ module status
     things.you things.conditions 8 put
   ;
 
-  : forget ( -- )                   255 drawn c! ;
+  : forget ( -- )                   255 drawn c! ; \ redraw next time
 
-  : show ( -- )
-    : changed? ( -- flag )
-      : same? ( at -- flag )        old at + c@  drawn at + c@  = ;
+  : show ( -- ) \ redraw if changed
+    : changed? ( -- flag ) \ differs from last turn
+      : same? ( at -- flag )        old at + c@  drawn at + c@  = ; \ one byte unchanged
 
       drawn old picture-bytes copy
       picture

@@ -55,13 +55,13 @@ module kinds
     39  7   9   6  40 20   6  2  4 10   0   0   0  8   0 0  \ old mind
   ;
 
-  : field ( kind offset -- addr )   kind row-bytes *  rows +  offset + ;
-  : of ( kind offset -- n )         field c@ ;
-  : speed ( kind -- n )             traits of 3 and ;
-  : trait? ( kind trait -- flag )   kind traits of  trait and  0= 0= ;
-  : mutations-of ( kind -- bits )   mutations field @ ;
-  : dwells? ( kind biome -- flag )
-    : bit ( biome -- mask )         1  biome times  2*  next ;
+  : field ( kind offset -- addr )   kind row-bytes *  rows +  offset + ; \ byte of a kind's row
+  : of ( kind offset -- n )         field c@ ; \ read a kind's byte
+  : speed ( kind -- n )             traits of 3 and ; \ slow, normal or fast
+  : trait? ( kind trait -- flag )   kind traits of  trait and  0= 0= ; \ has a trait flag
+  : mutations-of ( kind -- bits )   mutations field @ ; \ a kind's mutation bits
+  : dwells? ( kind biome -- flag ) \ lives in the biome
+    : bit ( biome -- mask )         1  biome times  2*  next ; \ the biome's bit
     kind biomes of  biome bit and  0= 0=
   ;
 end
