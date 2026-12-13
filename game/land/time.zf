@@ -3,6 +3,10 @@
 \ night's. Every so many turns everyone heals and regains MP, and you drink
 \ a dram; with no water left you stop healing and lose HP instead.
 \
+\ No one heals or regains MP more often than every 4 turns, regrowth and
+\ still mind included, so the other turns do not ask: asking every thing
+\ every turn was most of a turn's time.
+\
 \ A condition is one bit of a thing's byte, and each wears off by a chance
 \ every turn, so no timers are kept. Poison and burning hurt while they
 \ last. When a half of the day begins, the kinds of the other half fall
@@ -103,12 +107,16 @@ module time
 
   : pass ( -- )
     : bodies ( -- )
+      : renewing? ( -- flag )       rules.heal-every 4 u/  rules.mp-every 2 u/  min  every? ;
+      : renew ( -- )
+        things.all for thing
+          thing things.here? if  thing heal  thing refresh  then
+        next
+      ;
+
+      renewing? if  renew  then
       things.all for thing
-        thing things.here? if
-          thing heal
-          thing refresh
-          thing suffer
-        then
+        thing things.here? if  thing suffer  then
       next
     ;
     : parch ( -- )

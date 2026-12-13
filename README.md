@@ -29,6 +29,16 @@ uv run python tools/build.py main.zf dist/salt s
 It compiles once and writes both snapshots, byte for byte as `zf80 -o` writes
 each; the last argument is the level, `s` or `2`.
 
+## Sight
+
+What you see is worked out by walking a tree of lines made ahead of time
+for each reach the rules give. After changing a reach in `rules.zf`, make
+the trees again; a test fails until you do:
+
+```sh
+uv run python tools/rays.py
+```
+
 `shot.py` plays from the title with the keys given; `play.py` skips the
 title and birth, starts at a place you name, with the mutations you name as
 bits, and prints the status and log rows afterwards.
@@ -65,6 +75,7 @@ including what it uses by its path from where it stands.
 | `game/land/zone.zf` | the awake zone, its terrain, thawing and freezing | resident |
 | `game/land/builders.zf` | the terrain of each biome, rooms, stairs | page 0 |
 | `game/land/sight.zf` | reach, what you see, whether a creature sees you | page 0 |
+| `game/land/rays.zf` | the tree of lines for each reach, made by `tools/rays.py` | page 0 |
 | `game/land/time.zf` | the clock, watches, thirst, healing, conditions, sleep | resident |
 | **`game/life/`** | **creatures and plants, and what they share with you** | |
 | `game/life/kinds.zf` | the table of kinds, 24 rows of 16 bytes | resident |

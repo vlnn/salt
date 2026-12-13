@@ -12,6 +12,7 @@ include log.zf
 include ../life/mutations.zf
 include ../you/powers.zf
 include ../../rules.zf
+include status.zf
 include text.zf
 include ../life/things.zf
 include ../land/time.zf
@@ -57,7 +58,10 @@ module screens
   : digit ( char -- n )             '1' - ;
 
   : page ( -- )                     plain to text.attr  cls ;
-  : back ( -- )                     view.clear ;
+  : back ( -- )
+    view.clear
+    status.forget
+  ;
 
   : raise-stat ( n -- )
     n 0 = if  kinds.you kinds.might kinds.field dup c@ 1+ swap c! exit  then

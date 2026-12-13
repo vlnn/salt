@@ -10,6 +10,13 @@
 \
 \ `shown` holds the face on the screen at each spot, so that showing the
 \ zone paints only the spots whose face has changed.
+\
+\ A face can change only where you see now or saw last turn: elsewhere a
+\ spot stays blank or stays remembered, since nothing there is shown and
+\ walls rise only in sight. So showing looks at the eight spots of a byte
+\ of sight's maps only when that byte holds a bit now or held one last
+\ turn, kept in `before`, and at every spot after the view was forgotten.
+\ Looking at all 512 spots every turn cost 287,000 T-states by day.
 
 include ../life/kinds.zf
 include screen.zf
@@ -53,6 +60,9 @@ module view
   ; bank 1
 
   create shown shown-bytes allot
+  64 constant before-bytes        \ one bit for each spot, as sight's maps
+  create before before-bytes allot
+  -1 value whole
 
   : shape ( glyph -- shape )
     glyph first-letter u< if  glyph 8 * shapes + exit  then
@@ -64,7 +74,10 @@ module view
     colours face + c@
   ;
 
-  : forget ( -- )                   shown zone.size walk  nothing swap c!  next ;
+  : forget ( -- )
+    shown zone.size walk  nothing swap c!  next
+    -1 to whole
+  ;
 
   : clear ( -- )
     : wipe ( addr count byte -- )   addr count walk  byte swap c!  next ;
@@ -75,14 +88,14 @@ module view
   ;
 
   : show ( -- )
-    : face ( spot -- face )
+    : face ( spot now earlier -- face )
       : present ( spot -- glyph )
         spot things.empty? if  spot zone.terrain exit  then
         spot things.at things.kind-of kinds.glyph kinds.of
       ;
 
-      spot sight.seen? if  spot present exit  then
-      spot sight.remembered? if  spot zone.terrain dim + exit  then
+      now if  spot present exit  then
+      earlier if  spot zone.terrain dim + exit  then
       blank
     ;
     : refresh ( spot face -- )
@@ -96,8 +109,26 @@ module view
       spot face paint
     ;
 
-    zone.spots for spot
-      spot  spot face  refresh
+    : octet ( byte -- )
+      : spots ( byte now earlier -- )
+        byte 8 *  8 for spot
+          spot  spot  now spot sight.mask and  earlier spot sight.mask and  face  refresh
+        next
+      ;
+
+      byte  sight.seen byte + c@  sight.remembered byte + c@  spots
+    ;
+    : changed? ( byte -- flag )     sight.seen byte + c@  before byte + c@ or  whole or  0= 0= ;
+    : keep ( -- )
+      sight.bits-bytes times
+        sight.seen i + c@  before i + c!
+      next
+      0 to whole
+    ;
+
+    sight.bits-bytes times
+      i changed? if  i octet  then
     next
+    keep
   ;
 end window 1

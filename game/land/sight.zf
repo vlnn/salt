@@ -6,18 +6,22 @@
 \ within its reach along a clear line, and you see by the same rule. Rock,
 \ walls and doors block a line.
 \
-\ What you see is worked out once a turn by casting a line from you to each
-\ spot round the square that holds your disc, as far as the first spot that
-\ blocks or the edge of the disc.
+\ What you see is worked out once a turn by walking the tree of lines for
+\ your reach that `rays` holds: lines from you to every spot round the
+\ square of your reach, cut at the edge of the disc. A spot off the zone,
+\ or one that blocks after it is seen, ends every line behind it, and the
+\ walk passes them all at once. Walking each line by Bresenham's steps
+\ took a million T-states by day, two thirds of a turn.
+\
 \ `seen` holds a bit for each spot you see now and `remembered` one for each
 \ spot seen since you came into the zone.
 \
-\ A line is walked by Bresenham's steps, whose state is kept in values:
-\ where it started, the spot reached, the run and rise to go and the
-\ error between them. How far a line has come is measured from these,
-\ which costs less than working rows and columns out of spots again.
+\ Whether a creature sees you is one line, walked by Bresenham's steps,
+\ whose state is kept in values: the spot reached, the run and rise to go
+\ and the error between them. Each step moves the spot along with it.
 
 include ../life/mutations.zf
+include rays.zf
 include ../../rules.zf
 include ../life/things.zf
 include time.zf
@@ -30,19 +34,27 @@ module sight
   create seen bits-bytes allot
   create remembered bits-bytes allot
 
-  0 value row   0 value column
-  0 value origin-row   0 value origin-column
+  0 value reached
   0 value run   0 value rise
-  0 value east  0 value south
+  0 value east  0 value south  0 value stride
   0 value error
   0 value far                     \ true for the turn far sight shows the whole zone
-  0 value yours²                  \ reach² + reach of your sight, while it is worked out
+  0 value centre                  \ your spot, while what you see is worked out
+  0 value north   0 value west    \ your row and column, less what rays raise them by
 
-  \ squares of the distances a zone holds, so a distance squared needs no multiplying
+  \ squares of the distances a zone holds, -31 to 31, so a distance squared
+  \ needs neither a multiply nor its sign taken off
   cells: squares
+    961 900 841 784 729 676 625 576 529 484 441 400 361 324 289 256 225 196 169 144 121 100 81
+    64 49 36 25 16 9 4 1
     0 1 4 9 16 25 36 49 64 81 100 121 144 169 196 225 256 289 324 361 400 441 484
     529 576 625 676 729 784 841 900 961
   ;
+  31 constant farthest
+
+  \ which terrains block a line, by terrain number:
+  \ salt rock brine vine wall door rubble moss down up
+  bytes: blocking   0 1 0 0 1 1 0 0 0 0 ;
 
   bytes: masks   1 2 4 8 16 32 64 128 ;
 
@@ -50,17 +62,13 @@ module sight
   : mask ( spot -- bit )            7 and masks + c@ ; resident
   : seen? ( spot -- flag )          seen  spot byte +  c@  spot mask and  0= 0= ; resident
   : remembered? ( spot -- flag )    remembered  spot byte +  c@  spot mask and  0= 0= ; resident
-  : see ( spot -- )                 seen spot byte +  dup c@  spot mask or  swap c! ; noinline
+  : see ( spot -- )                 seen spot byte +  dup c@  spot mask or  swap c! ;
 
   : forget ( -- )                   remembered bits-bytes walk  0 swap c!  next ;
 
-  : opaque? ( spot -- flag )
-    spot zone.terrain zone.rock = if  -1 exit  then
-    spot zone.terrain zone.wall = if  -1 exit  then
-    spot zone.terrain zone.door =
-  ; noinline
+  : opaque? ( spot -- flag )         zone.terrain blocking + c@ 0= 0= ;
 
-  : ² ( n -- n² )                   abs cells squares + @ ;
+  : ² ( n -- n² )                   farthest + cells squares + @ ;
   : edge² ( reach -- n )            reach reach * reach + ;
 
   : apart² ( a b -- n )
@@ -89,22 +97,19 @@ module sight
   : aim ( from goal -- )
     : sign ( n -- step )            n 0 < if  -1 exit  then  1 ;
 
-    from zone.row to row
-    from zone.column to column
-    row to origin-row
-    column to origin-column
-    goal zone.column column -  dup abs to run  sign to east
-    goal zone.row row -  dup abs negate to rise  sign to south
+    from to reached
+    goal zone.column from zone.column -  dup abs to run  sign to east
+    goal zone.row from zone.row -  dup abs negate to rise  sign to south
+    south zone.width * to stride
     run rise + to error
   ; noinline
 
   : steps ( -- n )                  run  rise negate  max ;
-  : here ( -- spot )                row column zone.spot-at ;
 
   : advance ( -- )
     : step ( twice -- )
-      twice rise < 0= if  rise +to error  east +to column  then
-      twice run > 0= if  run +to error  south +to row  then
+      twice rise < 0= if  rise +to error  east +to reached  then
+      twice run > 0= if  run +to error  stride +to reached  then
     ;
 
     error 2* step
@@ -114,7 +119,7 @@ module sight
     from goal aim
     steps 1- 0 max times
       advance
-      here opaque? if  0 exit  then
+      reached opaque? if  0 exit  then
     next
     -1
   ; noinline
@@ -124,43 +129,32 @@ module sight
     thing things.spot  target things.spot  clear?
   ; noinline
 
+  : sweep ( reach -- )
+    : inside? ( node -- flag )
+      north  rays.rows node + c@ +  zone.height u<
+      west  rays.columns node + c@ +  zone.width u<  and
+    ;
+    : beyond ( node -- next )       node  rays.counts node + c@  + ;
+    : spot ( node -- spot )         centre  rays.offsets node cells + @  + ;
+    : reveal ( node spot -- next )
+      spot see
+      spot opaque? if  node beyond exit  then
+      node 1+
+    ;
+    : visit ( node -- next )
+      node inside? 0= if  node beyond exit  then
+      node  node spot  reveal
+    ;
+
+    reach rays.choose
+    you.spot to centre
+    centre zone.row rays.raised - to north
+    centre zone.column rays.raised - to west
+    centre see
+    0  begin  dup rays.count u<  while  visit  repeat  drop
+  ;
+
   : look ( -- )
-    : ray ( goal -- )
-      : near? ( -- flag )
-        row origin-row - ²
-        column origin-column - ² +
-        yours² 1+ u<
-      ;
-
-      you.spot goal aim
-      steps times
-        advance
-        near? 0= if  exit  then
-        here see
-        here opaque? if  exit  then
-      next
-    ; noinline
-    : box ( reach -- )
-      : top ( reach -- n )          you.spot zone.row reach - 0 max ;
-      : bottom ( reach -- n )       you.spot zone.row reach + zone.height 1- min ;
-      : left ( reach -- n )         you.spot zone.column reach - 0 max ;
-      : right ( reach -- n )        you.spot zone.column reach + zone.width 1- min ;
-      : across ( row west east -- )
-        west  east west - 1+  for c
-          row c zone.spot-at ray
-        next
-      ;
-      : along ( column north south -- )
-        north  south north - 1+  for r
-          r column zone.spot-at ray
-        next
-      ;
-
-      reach top     reach left  reach right   across
-      reach bottom  reach left  reach right   across
-      reach left    reach top   reach bottom  along
-      reach right   reach top   reach bottom  along
-    ; noinline
     : keep ( -- )
       bits-bytes times
         remembered i +  dup c@  seen i + c@ or  swap c!
@@ -168,11 +162,7 @@ module sight
     ;
 
     seen bits-bytes walk  far if  255  else  0  then  swap c!  next
-    far 0= if
-      things.you reach-of edge² to yours²
-      you.spot see
-      things.you reach-of box
-    then
+    far 0= if  things.you reach-of sweep  then
     keep
   ;
 end bank 0
