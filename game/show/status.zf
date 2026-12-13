@@ -2,7 +2,8 @@
 \ MP, water and level; the second the day and hour, the biome and tier of
 \ the zone, a letter for each condition you suffer, and your follower's HP.
 \ HP turns red under a quarter and water under 4 drams; the hour's word
-\ takes the colour of the sky. Both rows are written whole every turn.
+\ takes the colour of the sky. Both rows are written whole, but only on a
+\ turn when something they show has changed, or after the screen was cleared.
 
 include ../life/kinds.zf
 include text.zf
@@ -16,6 +17,14 @@ module status
   17 constant second
   #07 constant plain
   #42 constant warning
+  9 constant picture-bytes
+  create old picture-bytes allot
+
+  : copy ( source target n -- )
+    n times
+      source i + c@  target i + c!
+    next
+  ;
 
   bytes: hour-words   z" dawn " z" day  " z" dusk " z" night" ; bank 3
   bytes: biome-words
@@ -70,7 +79,32 @@ module status
     plain coloured
   ; noinline
 
+  \ what the rows show now; a new picture of your state is drawn only when
+  \ it differs, since drawing both rows costs 98,000 T-states
+  create drawn picture-bytes allot
+
+  : picture ( -- )
+    : put ( n at -- )               n  drawn at + c! ;
+
+    things.you things.hp 0 put   things.you things.mp 1 put
+    you.water 2 put              you.level 3 put
+    time.day 4 put               time.hour 5 put
+    you.zone 6 put               you.zone 256 u/ 7 put
+    things.you things.conditions 8 put
+  ;
+
+  : forget ( -- )                   255 drawn c! ;
+
   : show ( -- )
+    : changed? ( -- flag )
+      : same? ( at -- flag )        old at + c@  drawn at + c@  = ;
+
+      drawn old picture-bytes copy
+      picture
+      -1  picture-bytes times  i same? and  next  0=
+    ;
+
+    changed? 0= if  exit  then
     first wipe   health drams
     second wipe  hour place conditions
   ; noinline

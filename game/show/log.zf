@@ -101,8 +101,8 @@ module log
     char
   ; noinline
 
-  : copy ( source target n -- )
-    n times
+  : copy ( source target -- )
+    32 times
       source i + c@  target i + c!
     next
   ; noinline
@@ -116,12 +116,12 @@ module log
     : row-up ( row -- )
       : lines ( from target -- )
         8 times
-          from i screen.row-below * +  target i screen.row-below * +  32 copy
+          from i screen.row-below * +  target i screen.row-below * +  copy
         next
       ;
 
       row 1+ 0 screen.pixels  row 0 screen.pixels  lines
-      row 1+ 0 screen.colour  row 0 screen.colour  32 copy
+      row 1+ 0 screen.colour  row 0 screen.colour  copy
     ;
     : wipe ( -- )
       8 times

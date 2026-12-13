@@ -26,6 +26,7 @@ include game/you/you.zf
 
 : live ( -- )
   view.clear
+  status.forget
   you.arrive
   begin
     turn
