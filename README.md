@@ -5,6 +5,9 @@ A roguelike of salt and mutation for the ZX Spectrum 128K, written in
 design: the whole run from the village to the three endings, every
 mechanic at its first, plainest size.
 
+![Intro](media/menu.png)
+![Gameplay](media/start.png)
+
 ```sh
 uv sync
 uv run zf80 main.zf --machine 128k -o salt.z80
