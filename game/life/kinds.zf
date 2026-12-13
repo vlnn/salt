@@ -1,0 +1,67 @@
+\ kinds: what a creature or a plant is. A kind is a row of 16 bytes in
+\ `rows`; a thing is of one kind. You are kind 0, and yours is the only row
+\ that changes: what you wear and how you grow are written into it, so that
+\ a strike reads the same row for you as for anyone.
+\
+\ A trait byte holds the speed in its two low bits (slow, normal, fast) and
+\ four flags: a plant, mindless, nocturnal, and gathered when a step into
+\ it picks it. A biome byte has a bit for each biome a kind dwells in, by the
+\ biome's number. The mutations of a kind are a cell, a bit for each of the
+\ sixteen.
+
+module kinds
+  16 constant row-bytes
+  24 constant count
+
+  0 constant glyph     1 constant faction   2 constant traits   3 constant tier
+  4 constant hp        5 constant mp        6 constant might    7 constant grace
+  8 constant armour    9 constant die       10 constant drops   11 constant biomes
+  12 constant mutations
+
+  0 constant slow   1 constant normal   2 constant fast
+  4 constant plant   8 constant mindless   16 constant nocturnal   32 constant gathered
+
+  0 constant you
+  3 constant elder
+  5 constant urn-keeper
+  18 constant dewgourd   19 constant bitterroot   20 constant dreamcap
+  21 constant thornwhip  22 constant sporepuff    23 constant old-mind
+
+  \ glyph faction traits tier hp mp might grace armour die drops biomes mutations(2) spare(2)
+  bytes: rows
+    16  0   1   0  10  4   1  1  0  4   0   0   0  0   0 0  \ you
+    17  0   1   0   8  0   1  1  0  3   0  64   0  0   0 0  \ farmer
+    18  0   1   0  10  0   1  1  1  4   7  64   0  0   0 0  \ merchant
+    19  0   1   0  12  0   1  1  1  4  11  64   0  0   0 0  \ elder
+    20  1   1   1  10  0   1  2  1  4   7   1   0  0   0 0  \ water-bearer
+    21  1   1   2  14  0   2  2  1  6   8   1   0  0   0 0  \ urn-keeper
+    22  2   2   0   4  0   0  2  0  3   0   3   0  0   0 0  \ salt hopper
+    23  2   1   1   6  0   1  3  0  4   0   1   0  0   0 0  \ dune adder
+    24  2   1   2  12  0   3  1  2  6   0   5   2  0   0 0  \ quill boar
+    25  3   1   1   8  0   2  2  1  4   1  12   0  0   0 0  \ gnasher scout
+    26  3   1   2  14  0   3  2  2  6   2  12   0  0   0 0  \ gnasher hunter
+    27  3   1   3  12  8   1  2  1  4   8  12 128  0   0 0  \ gnasher shaman
+    28  4   0   1   8  0   2  1  3  4   0  34   0  0   0 0  \ brine crab
+    29  4   0   3  20  0   4  1  4  6   5  34   1  0   0 0  \ shell-back
+    30  5  16   3  16  0   3  1  1  6   0  18   0  0   0 0  \ spore shambler
+    31  6   9   3  12  0   2  3  3  6   4   8   0  0   0 0  \ rust drone
+    32  6   9   5  24  0   5  2  5  8   6  24   0  0   0 0  \ sentinel
+    33  7  17   5  28  0   6  3  2  8   3  16   8  0   0 0  \ blind one
+    34  0  44   0   2  0   0  0  0  1   0   3   0  0   0 0  \ dewgourd
+    35  0  44   1   2  0   0  0  0  1   0   4   0  0   0 0  \ bitterroot
+    36  0  44   2   2  0   0  0  0  1   0  16   0  0   0 0  \ dreamcap
+    37  2  12   1   6  0   2  2  0  4   0  10   0  0   0 0  \ thornwhip
+    38  5  12   2   2  0   0  0  0  1   0  16   0  0   0 0  \ sporepuff
+    39  7   9   6  40 20   6  2  4 10   0   0   0  8   0 0  \ old mind
+  ;
+
+  : field ( kind offset -- addr )   kind row-bytes *  rows +  offset + ;
+  : of ( kind offset -- n )         field c@ ;
+  : speed ( kind -- n )             traits of 3 and ;
+  : trait? ( kind trait -- flag )   kind traits of  trait and  0= 0= ;
+  : mutations-of ( kind -- bits )   mutations field @ ;
+  : dwells? ( kind biome -- flag )
+    : bit ( biome -- mask )         1  biome times  2*  next ;
+    kind biomes of  biome bit and  0= 0=
+  ;
+end

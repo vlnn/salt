@@ -1,0 +1,48 @@
+\ growth: experience and levels, to a cap of 12. A kill gives
+\ (tier + 1) * 4; reaching level L + 1 takes L * 20 more. Every level
+\ brings more HP and MP; every second level a stat point, and levels 3, 6,
+\ 9 and 12 a mutation chosen from three offered.
+\
+\ Your most HP is grit * 4 + level * 2 and your most MP ego * 2 + level;
+\ both are written into your row of kinds, as a creature's are in its own.
+
+include ../life/kinds.zf
+include ../show/log.zf
+include ../../rules.zf
+include ../show/screens.zf
+include ../life/things.zf
+include you.zf
+
+module growth
+  : most-hp ( -- n )                you.grit rules.hp-a-grit *  you.level rules.hp-a-level * + ;
+  : most-mp ( -- n )                you.ego rules.mp-an-ego *  you.level rules.mp-a-level * + ;
+  : needed ( -- n )                 you.level rules.experience-a-level * ;
+
+  : refresh ( -- )
+    most-hp  kinds.you kinds.hp kinds.field c!
+    most-mp  kinds.you kinds.mp kinds.field c!
+  ; noinline
+
+  : rise ( -- )
+    : gains ( level -- )
+      level 2 umod 0= if  screens.stat-point  then
+      level 3 umod 0= if  screens.new-mutation  then
+    ;
+
+    needed negate +to you.experience
+    1 +to you.level
+    refresh
+    most-hp things.you things.hp!
+    you.level log.rises
+    you.level gains
+  ; noinline
+
+  : slain ( kind -- )
+    kind kinds.tier kinds.of 1+  rules.experience-a-tier *  +to you.experience
+    begin
+      you.experience needed u<  you.level rules.top-level u< 0=  or 0=
+    while
+      rise
+    repeat
+  ; noinline
+end bank 6

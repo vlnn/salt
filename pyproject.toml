@@ -1,0 +1,22 @@
+[project]
+name = "salt"
+version = "0.1.0"
+description = "A roguelike of salt and mutation for the ZX Spectrum 128K, written in zf80"
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "zf80",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+zf80 = { git = "https://github.com/vlnn/zf80" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]

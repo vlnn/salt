@@ -1,0 +1,178 @@
+\ sight: how far anyone sees, and what you see now. Reach is how far a
+\ creature sees: by the watch on the surface, `reach-beneath` underground,
+\ never under 8 with night eyes. What is within reach is a disc: the spots
+\ whose distance squared is at most reach² + reach, which rounds the edge
+\ the way a circle drawn on the grid looks round. A creature sees a spot
+\ within its reach along a clear line, and you see by the same rule. Rock,
+\ walls and doors block a line.
+\
+\ What you see is worked out once a turn by casting a line from you to each
+\ spot round the square that holds your disc, as far as the first spot that
+\ blocks or the edge of the disc.
+\ `seen` holds a bit for each spot you see now and `remembered` one for each
+\ spot seen since you came into the zone.
+\
+\ A line is walked by Bresenham's steps, whose state is kept in values:
+\ where it started, the spot reached, the run and rise to go and the
+\ error between them. How far a line has come is measured from these,
+\ which costs less than working rows and columns out of spots again.
+
+include ../life/mutations.zf
+include ../../rules.zf
+include ../life/things.zf
+include time.zf
+include ../you/you.zf
+include zone.zf
+
+module sight
+  64 constant bits-bytes
+
+  create seen bits-bytes allot
+  create remembered bits-bytes allot
+
+  0 value row   0 value column
+  0 value origin-row   0 value origin-column
+  0 value run   0 value rise
+  0 value east  0 value south
+  0 value error
+  0 value far                     \ true for the turn far sight shows the whole zone
+  0 value yours²                  \ reach² + reach of your sight, while it is worked out
+
+  \ squares of the distances a zone holds, so a distance squared needs no multiplying
+  cells: squares
+    0 1 4 9 16 25 36 49 64 81 100 121 144 169 196 225 256 289 324 361 400 441 484
+    529 576 625 676 729 784 841 900 961
+  ;
+
+  bytes: masks   1 2 4 8 16 32 64 128 ;
+
+  : byte ( spot -- addr )           8 u/ ; resident
+  : mask ( spot -- bit )            7 and masks + c@ ; resident
+  : seen? ( spot -- flag )          seen  spot byte +  c@  spot mask and  0= 0= ; resident
+  : remembered? ( spot -- flag )    remembered  spot byte +  c@  spot mask and  0= 0= ; resident
+  : see ( spot -- )                 seen spot byte +  dup c@  spot mask or  swap c! ; noinline
+
+  : forget ( -- )                   remembered bits-bytes walk  0 swap c!  next ;
+
+  : opaque? ( spot -- flag )
+    spot zone.terrain zone.rock = if  -1 exit  then
+    spot zone.terrain zone.wall = if  -1 exit  then
+    spot zone.terrain zone.door =
+  ; noinline
+
+  : ² ( n -- n² )                   abs cells squares + @ ;
+  : edge² ( reach -- n )            reach reach * reach + ;
+
+  : apart² ( a b -- n )
+    a zone.row  b zone.row  -  ²
+    a zone.column  b zone.column  -  ²  +
+  ;
+
+  : within? ( a b reach -- flag )   a b apart²  reach edge²  1+ u< ;
+
+  : distance ( a b -- n )
+    a zone.row  b zone.row  -  abs
+    a zone.column  b zone.column  -  abs
+    max
+  ; noinline
+
+  : reach-of ( thing -- n )
+    : by-watch ( -- n )
+      you.depth if  rules.reach-beneath exit  then
+      rules.reaches time.watch + c@
+    ;
+
+    thing mutations.night-eyes mutations.has? if  by-watch rules.reach-of-night-eyes max exit  then
+    by-watch
+  ; noinline
+
+  : aim ( from goal -- )
+    : sign ( n -- step )            n 0 < if  -1 exit  then  1 ;
+
+    from zone.row to row
+    from zone.column to column
+    row to origin-row
+    column to origin-column
+    goal zone.column column -  dup abs to run  sign to east
+    goal zone.row row -  dup abs negate to rise  sign to south
+    run rise + to error
+  ; noinline
+
+  : steps ( -- n )                  run  rise negate  max ;
+  : here ( -- spot )                row column zone.spot-at ;
+
+  : advance ( -- )
+    : step ( twice -- )
+      twice rise < 0= if  rise +to error  east +to column  then
+      twice run > 0= if  run +to error  south +to row  then
+    ;
+
+    error 2* step
+  ; noinline
+
+  : clear? ( from goal -- flag )
+    from goal aim
+    steps 1- 0 max times
+      advance
+      here opaque? if  0 exit  then
+    next
+    -1
+  ; noinline
+
+  : sees? ( thing target -- flag )
+    thing things.spot  target things.spot  thing reach-of  within? 0= if  0 exit  then
+    thing things.spot  target things.spot  clear?
+  ; noinline
+
+  : look ( -- )
+    : ray ( goal -- )
+      : near? ( -- flag )
+        row origin-row - ²
+        column origin-column - ² +
+        yours² 1+ u<
+      ;
+
+      you.spot goal aim
+      steps times
+        advance
+        near? 0= if  exit  then
+        here see
+        here opaque? if  exit  then
+      next
+    ; noinline
+    : box ( reach -- )
+      : top ( reach -- n )          you.spot zone.row reach - 0 max ;
+      : bottom ( reach -- n )       you.spot zone.row reach + zone.height 1- min ;
+      : left ( reach -- n )         you.spot zone.column reach - 0 max ;
+      : right ( reach -- n )        you.spot zone.column reach + zone.width 1- min ;
+      : across ( row west east -- )
+        west  east west - 1+  for c
+          row c zone.spot-at ray
+        next
+      ;
+      : along ( column north south -- )
+        north  south north - 1+  for r
+          r column zone.spot-at ray
+        next
+      ;
+
+      reach top     reach left  reach right   across
+      reach bottom  reach left  reach right   across
+      reach left    reach top   reach bottom  along
+      reach right   reach top   reach bottom  along
+    ; noinline
+    : keep ( -- )
+      bits-bytes times
+        remembered i +  dup c@  seen i + c@ or  swap c!
+      next
+    ;
+
+    seen bits-bytes walk  far if  255  else  0  then  swap c!  next
+    far 0= if
+      things.you reach-of edge² to yours²
+      you.spot see
+      things.you reach-of box
+    then
+    keep
+  ;
+end bank 0

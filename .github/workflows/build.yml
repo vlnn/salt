@@ -1,0 +1,54 @@
+# Builds the 128K snapshots, salt.z80 and salt.sna, on every push to main.
+# Each run keeps them as an artifact of the run, and puts them on the
+# "latest" pre-release, which is made again for every push so that its tag
+# always names the commit they were built from.
+
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+env:
+  LEVEL: s
+
+jobs:
+  snapshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Install zf80
+        run: uv sync --locked
+
+      - name: Build salt.z80 and salt.sna
+        run: uv run python tools/build.py main.zf dist/salt "$LEVEL"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: salt-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+
+      - name: Put them on the latest pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest dist/salt.z80 dist/salt.sna \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Latest build" \
+            --notes "Built at -O$LEVEL from ${GITHUB_SHA::7} on $(date -u +%Y-%m-%d)."

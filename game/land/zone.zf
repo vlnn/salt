@@ -1,0 +1,52 @@
+\ zone: the one zone that is awake, `width` spots across and `height` down.
+\ A spot is named by its number, row * width + column. Each spot has a
+\ terrain, one byte. The rim is the spots along the four edges.
+\
+\ Thawing a zone builds its terrain and wakes its things; freezing it keeps
+\ its things for the next visit.
+
+include dice.zf
+include world.zf
+include builders.zf
+include ../life/frozen.zf
+include ../life/things.zf
+
+module zone
+  32 constant width
+  16 constant height
+  512 constant size
+
+  0 constant salt    1 constant rock    2 constant brine   3 constant vine
+  4 constant wall    5 constant door    6 constant rubble  7 constant moss
+  8 constant down    9 constant up
+
+  create terrains size allot
+
+  : spots ( -- first count )        0 size ;
+  : north-edge ( -- first count )   0 width ;
+  : south-edge ( -- first count )   size width -  width ;
+  : west-edge ( -- first count )    0 height ;
+  : east-edge ( -- first count )    width 1-  height ;
+
+  : spot-at ( row column -- spot )  row width *  column + ;
+  : row ( spot -- n )               width u/ ;
+  : column ( spot -- n )            width 1- and ;
+
+  : terrain ( spot -- terrain )     terrains + c@ ;
+  : terrain! ( terrain spot -- )    terrains + c! ;
+  : open? ( spot -- flag )
+    spot terrain rock = if  0 exit  then
+    spot terrain wall = 0=
+  ;
+
+  : thaw ( zone -- )
+    zone to world.here
+    zone world.seed-of dice.borrow
+    zone builders.build
+    things.clear
+    zone frozen.wake
+    dice.give-back
+  ;
+
+  : freeze ( -- )                   world.here frozen.keep ;
+end

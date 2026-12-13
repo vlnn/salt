@@ -1,0 +1,93 @@
+\ rules: every number of the game that is there to be tuned, under the
+\ headings of the design. A constant costs nothing: it is folded into the
+\ word that uses it. The tests read these numbers from this file, so a
+\ number changed here needs no change to a test.
+\
+\ A share is a part of 256: a share of 64 is a quarter. A table has one row
+\ a line, under a comment that names its columns.
+
+module rules
+  \ The run: where you are born.
+  65 constant village-zone
+
+  \ Maps: the share of a zone's spots that each terrain takes.
+  21 constant rock-of-dunes
+  64 constant brine-of-marsh
+  32 constant vine-of-marsh
+  72 constant rock-of-canyon
+  24 constant rubble-of-canyon
+  40 constant vine-of-river
+  12 constant isle-of-river
+  48 constant rubble-of-ruins
+  20 constant vine-of-village
+  96 constant rock-of-caves
+  16 constant moss-of-caves
+
+  \ Maps: rooms a zone of ruins or the village has, and how wide the river runs.
+  4 constant rooms-of-ruins
+  3 constant rooms-of-village
+  11 constant river-west
+  10 constant river-width
+
+  \ Maps: the biome of each column of zones, west to east.
+  \ dunes 0, marsh 1, canyon 2, ruins 3, river 5
+  bytes: bands   1 1 1 0 0 0 0 5 2 2 2 2 3 3 3 3 ;
+
+  \ Time: turns of a day and of a watch, and how often the body turns over.
+  1024 constant day
+  128 constant watch
+  256 constant thirst-every
+  16 constant heal-every
+  16 constant parch-every
+  8 constant mp-every
+  32 constant wear-off             \ the share of a turn that ends a condition
+
+  \ Sight: the reach of each watch on the surface, dawn first.
+  bytes: reaches   8 16 16 16 8 4 4 4 ;
+  5 constant reach-beneath
+  8 constant reach-of-night-eyes
+  2 constant waking-reach
+
+  \ Fighting.
+  20 constant hit-die
+  10 constant hit-base
+  8 constant penetration-die
+  4 constant penetration-base      \ added to armour before a roll must beat it
+  3 constant penetrations
+  3 constant carapace-armour
+  1 constant carapace-dodge
+  2 constant quill-hurt
+  4 constant fleeing-part          \ a creature flees under this part of its HP
+  4 constant flame-reach
+  4 constant flame-die
+  8 constant sunder-die
+  3 constant dread-reach
+
+  \ Resources.
+  12 constant water-at-birth
+  64 constant most-water
+  3 constant gourd-water
+  8 constant salve-heal
+  4 constant ritual-water
+  15 constant ritual-standing
+
+  \ Growth.
+  4 constant experience-a-tier
+  20 constant experience-a-level
+  12 constant top-level
+  6 constant hp-a-grit
+  2 constant hp-a-level
+  2 constant mp-an-ego
+  1 constant mp-a-level
+  6 constant birth-points
+  3 constant birth-mutations
+
+  \ Standing: where each faction starts, by faction number:
+  \ villagers pilgrims beasts gnashers tidefolk bloom machines deep
+  bytes: first-standing   20 0 -20 -20 0 0 -20 -20 ;
+  10 constant slaying-standing
+  5 constant enemy-standing
+
+  \ Mutations: MP each one costs to use, by mutation number; 0 is always on.
+  bytes: mutation-costs   0 0 0 0 0 0 0 4 3 4 6 5 5 4 8 0 ;
+end

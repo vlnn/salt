@@ -1,0 +1,132 @@
+\ world: the land, `width` zones across, `height` down and `depth` strata
+\ deep; stratum 0 is the surface. A zone is named by one cell,
+\ stratum * 128 + rank * 16 + band. A band is a column of zones, west to
+\ east, and a rank a row of them, north to south. Nothing of a zone's
+\ terrain is kept: it is built again from the zone's seed whenever you come.
+\
+\ The biome of a surface zone is its band's; beneath the surface it is
+\ cave. Danger rises east and down: a zone's tier is band ÷ 4 + stratum.
+\
+\ A site is a zone of the surface over a column of caves: one in each band
+\ of the canyon and the ruins, and a second in each band of the ruins, 12 in
+\ all. Stairs lead down from a site and from every cave but the deepest,
+\ and up from every cave to where the zone above has its stairs down.
+\
+\ A place is a spot of the whole surface in one cell, south * across + east,
+\ counted in spots from the north-west corner. Under the surface you stand
+\ at the place over you.
+\
+\ A heading is one of nine, laid out as the keys that give them: Q W E over
+\ A S D over Z X C. The middle one leads to where you are.
+
+include ../../rules.zf
+include zone.zf
+
+module world
+  16 constant width
+  8 constant height
+  4 constant depth
+  128 constant zones-a-stratum
+
+  0 constant dunes   1 constant marsh   2 constant canyon   3 constant ruins
+  4 constant cave    5 constant river   6 constant village
+
+  12 constant sites
+  255 constant no-site
+  8 constant canyon-band
+  12 constant ruins-band
+
+  9 constant nowhere
+
+  1 value seed
+  0 value here
+
+  : stratum ( zone -- n )           zones-a-stratum u/ ;
+  : surface ( zone -- zone )        zones-a-stratum 1- and ;
+  : band ( zone -- n )              width 1- and ;
+  : rank ( zone -- n )              surface width u/ ;
+  : under ( zone -- zone )          zones-a-stratum + ;
+  : over ( zone -- zone )           zones-a-stratum - ;
+  : tier ( zone -- n )              zone band 4 u/  zone stratum + ;
+  : seed-of ( zone -- seed )        1+ 40503 *  seed xor  1 or ;
+
+  : biome ( zone -- biome )
+    zone stratum if  cave exit  then
+    zone rules.village-zone = if  village exit  then
+    rules.bands  zone band +  c@
+  ;
+
+  : site-rank ( band -- rank )      seed-of 256 u/  height 1- and ;
+  : facing ( band -- rank )         site-rank 4 +  height 1- and ;
+
+  : site ( zone -- n )
+
+    zone band canyon-band u< if  no-site exit  then
+    zone rank  zone band site-rank = if  zone band canyon-band - exit  then
+    zone band ruins-band u< if  no-site exit  then
+    zone rank  zone band facing = if  zone band 4 - exit  then
+    no-site
+  ;
+
+  : site? ( zone -- flag )          site no-site = 0= ;
+
+  : site-zone ( site -- zone )
+    site 8 u< if  site canyon-band +  dup site-rank width * + exit  then
+    site 4 +  dup facing width * +
+  ;
+
+  : dream ( given -- )              given 1 or to seed ;
+
+  : stairs-down? ( zone -- flag )
+    zone site no-site = if  0 exit  then
+    zone stratum depth 1- u<
+  ;
+
+  : stairs-up? ( zone -- flag )     stratum 0= 0= ;
+
+  : stairs-spot ( zone -- spot )
+    : row ( seed -- n )             256 u/ 7 and  4 + ;
+    : column ( seed -- n )          2 u/ 15 and  8 + ;
+
+    zone seed-of row  zone.width *
+    zone seed-of column  +
+  ;
+
+  : across ( -- spots )             width zone.width * ;
+  : down ( -- spots )               height zone.height * ;
+
+  : east ( place -- n )             across 1- and ;
+  : south ( place -- n )            across u/ ;
+  : place-at ( east south -- place )   south across *  east + ;
+
+  : zone-of ( place -- zone )
+    place south zone.height u/ width *
+    place east zone.width u/ +
+  ;
+
+  : spot-of ( place -- spot )
+    place south zone.height 1- and  zone.width *
+    place east zone.width 1- and +
+  ;
+
+  : middle-of ( zone -- place )
+    zone band zone.width *  zone.width 2 u/ +
+    zone rank zone.height *  zone.height 2 u/ +
+    place-at
+  ;
+
+  : headings ( -- first count )     0 nowhere ;
+  : dx ( heading -- n )             3 umod 1- ;
+  : dy ( heading -- n )             3 u/ 1- ;
+
+  : ends? ( from heading -- flag )
+    from east  heading dx +  across u< 0=
+    from south heading dy +  down u< 0=  or
+  ;
+
+  : beside ( from heading -- place )
+    from east  heading dx +
+    from south heading dy +
+    place-at
+  ;
+end

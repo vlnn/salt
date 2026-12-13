@@ -1,0 +1,243 @@
+\ log: the six rows of messages under the status, and all the prose of the
+\ game, in page 3. A message is written on the bottom row after the rows
+\ above it move up one. No other module names a string: they ask the log
+\ to say a thing, or `status` and `screens` to show one.
+\
+\ Prose lies in tables of strings, each ended by a zero byte; the nth
+\ string of a table is found by passing n of them.
+
+include screen.zf
+include text.zf
+include ../life/factions.zf
+include ../life/kinds.zf
+include ../land/sight.zf
+include ../land/zone.zf
+include ../life/things.zf
+include ../land/world.zf
+
+module log
+  18 constant top
+  6 constant rows
+  23 constant bottom
+  31 constant widest
+  #07 constant ink
+
+  bytes: kind-names
+    z" you" z" farmer" z" merchant" z" elder" z" water-bearer" z" urn-keeper"
+    z" salt hopper" z" dune adder" z" quill boar" z" gnasher scout" z" gnasher hunter"
+    z" gnasher shaman" z" brine crab" z" shell-back" z" spore shambler" z" rust drone"
+    z" sentinel" z" blind one" z" dewgourd" z" bitterroot" z" dreamcap" z" thornwhip"
+    z" sporepuff" z" old mind"
+  ; bank 3
+
+  bytes: item-names
+    z" nothing" z" dagger" z" spear" z" axe" z" hide" z" shell" z" plate" z" salve"
+    z" tonic" z" pump heart" z" sealed urn" z" old coin"
+  ; bank 3
+
+  bytes: mutation-names
+    z" carapace" z" quills" z" many legs" z" night eyes" z" sun skin" z" regrowth"
+    z" two more arms" z" flame hands" z" blink" z" far sight" z" beguile" z" sunder mind"
+    z" force wall" z" dread" z" foresight" z" still mind"
+  ; bank 3
+
+  bytes: terrain-names
+    z" salt flats" z" rock" z" brine, slow to wade" z" vines" z" a wall" z" a door"
+    z" rubble" z" glowmoss" z" stairs down" z" stairs up"
+  ; bank 3
+
+  bytes: remarks
+    z" , hostile" z" , friendly" z" , neutral" z" , asleep" z" , hurt" z" , ripe"
+    z" , remembered" z" , a legend" z" You." z" You have not seen that."
+    z" Look: keys move, L leaves"
+  ; bank 3
+  0 constant hostile    1 constant friendly   2 constant neutral    3 constant asleep
+  4 constant hurt       5 constant ripe       6 constant remembered 7 constant a-legend
+  8 constant yourself   9 constant unseen     10 constant looking
+
+  bytes: syllables   z" sa" z" ka" z" mor" z" eth" z" ven" z" dru" z" ix" z" ul" ; bank 3
+
+  0 constant full-pack     1 constant no-stairs    2 constant parched     3 constant drinks
+  4 constant rests         5 constant no-mp        6 constant no-one      7 constant swaps
+  8 constant bursts        9 constant descends     10 constant ascends    11 constant thirsty
+  12 constant blinks       13 constant walls       14 constant dreads     15 constant marks
+  16 constant follows      17 constant burns       18 constant sees-all   19 constant shares
+  20 constant no-water     21 constant woken       22 constant thanks     23 constant sleeps-on
+  24 constant nothing-here 25 constant welcome     26 constant well-begun  27 constant well-waits
+  28 constant road-begun   29 constant keeper-waits 30 constant sleeper-begun 31 constant sold
+  32 constant bought       33 constant confused-you 34 constant heals     35 constant fresh-mp
+
+  bytes: notes
+    z" Your pack is full." z" There are no stairs here." z" You are parched!"
+    z" You drink a dram." z" You rest." z" Not enough MP." z" No one is there."
+    z" You swap places." z" A sporepuff bursts!" z" You go down." z" You climb up."
+    z" You are thirsty." z" You blink." z" A wall rises." z" Dread spreads."
+    z" You mark this moment." z" It follows you." z" Flames burst out."
+    z" You see the whole zone." z" You share water." z" You have too little water."
+    z" It wakes!" z" Thank you, wanderer." z" It says nothing." z" Nothing happens."
+    z" Welcome to the village."
+    z" Find the pump heart in the cave" z" The well stays dry without it."
+    z" Carry this urn past the river." z" The urn is not yet home."
+    z" Seek the old mind in the east."
+    z" You sell the coin for water." z" You buy a salve." z" Spores! You reel."
+    z" You feel better." z" Your mind clears."
+  ; bank 3
+
+  : nth ( table n -- addr )
+    : past ( addr -- addr )         begin  dup c@  while  1+  repeat  1+ ;
+    table  n times  past  next
+  ; noinline
+
+  : say ( addr -- )
+    begin  dup c@  while
+      text.col widest u< if  dup c@ emit  then
+      1+
+    repeat
+    drop
+  ; noinline
+
+  : capital ( char -- char )
+    char 'a' - 26 u< if  char 32 - exit  then
+    char
+  ; noinline
+
+  : copy ( source target n -- )
+    n times
+      source i + c@  target i + c!
+    next
+  ; noinline
+
+  : said ( addr -- )
+    dup c@ capital emit
+    1+ say
+  ; noinline
+
+  : line ( -- )
+    : row-up ( row -- )
+      : lines ( from target -- )
+        8 times
+          from i screen.row-below * +  target i screen.row-below * +  32 copy
+        next
+      ;
+
+      row 1+ 0 screen.pixels  row 0 screen.pixels  lines
+      row 1+ 0 screen.colour  row 0 screen.colour  32 copy
+    ;
+    : wipe ( -- )
+      8 times
+        bottom 0 screen.pixels  i screen.row-below * +  32 walk  0 swap c!  next
+      next
+    ;
+
+    top rows 1- for row
+      row row-up
+    next
+    wipe
+    ink to text.attr
+    bottom 0 at
+  ; noinline
+
+  : legend-name ( thing -- )
+    : syllable ( n -- )             syllables  n 7 and  nth say ;
+
+    : capital-syllable ( n -- )     syllables  n 7 and  nth said ;
+    : spell ( seed -- )             seed 256 u/ capital-syllable  seed 16 u/ syllable  seed syllable ;
+
+    thing things.kind-of 200 + world.seed-of spell
+  ; noinline
+
+  : name ( thing -- )
+    thing things.legend things.marked? if  thing legend-name exit  then
+    kind-names  thing things.kind-of  nth say
+  ; noinline
+
+  : subject ( thing -- )
+    thing things.you = if  z" You" say exit  then
+    thing things.legend things.marked? if  thing legend-name exit  then
+    kind-names  thing things.kind-of  nth said
+  ; noinline
+
+  : verb ( thing addr -- )
+    space  addr say
+    thing things.you = 0= if  's' emit  then
+    space
+  ; noinline
+
+  : strikes ( striker target n -- )
+    line
+    striker subject  striker z" hit" verb  target name
+    n 0= if  z"  in vain" say exit  then
+    z"  for " say  n u.
+  ; noinline
+
+  : misses ( striker target -- )
+    line
+    striker subject
+    striker things.you = if  z"  miss " say  else  z"  misses " say  then
+    target name
+  ; noinline
+
+  : dies ( thing -- )
+    line
+    thing subject  z"  dies." say
+  ; noinline
+
+  : note ( n -- )
+    line
+    notes n nth say
+  ; noinline
+
+  : takes ( item -- )
+    line
+    z" You take the " say  item-names item nth say
+  ; noinline
+
+  : gathers ( kind -- )
+    line
+    z" You gather the " say  kind-names kind nth say
+  ; noinline
+
+  : rises ( level -- )
+    line
+    z" You reach level " say  level u.
+  ; noinline
+
+  : pack-full ( -- )                full-pack note ;
+
+  : redo ( -- )
+    bottom 0 at  ink to text.attr  widest spaces
+    bottom 0 at
+  ; noinline
+
+  : remark ( n -- )                 remarks n nth say ;
+
+  : describe ( spot -- )
+    : creature ( thing -- )
+      : attitude ( thing -- )
+        thing things.kind-of kinds.gathered kinds.trait? if  ripe remark exit  then
+        thing factions.hostile? if  hostile remark exit  then
+        thing factions.friendly? if  friendly remark exit  then
+        neutral remark
+      ;
+      : state ( thing -- )
+        thing things.legend things.marked? if  a-legend remark  then
+        thing things.asleep things.marked? if  asleep remark  then
+        thing things.hp 2*  thing kinds.hp things.stat  u< if  hurt remark  then
+      ;
+
+      thing things.you = if  yourself remark exit  then
+      thing things.legend things.marked? if  thing legend-name  else  kind-names thing things.kind-of nth said  then
+      thing attitude
+      thing state
+    ;
+    : ground ( spot -- )            terrain-names  spot zone.terrain  nth said ;
+
+    redo
+    spot sight.seen? if
+      spot things.empty? if  spot ground exit  then
+      spot things.at creature exit
+    then
+    spot sight.remembered? if  spot ground  remembered remark exit  then
+    unseen remark
+  ; noinline
+end bank 3

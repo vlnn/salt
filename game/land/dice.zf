@@ -1,0 +1,35 @@
+\ dice: chance. A seed is one cell and never zero. Fate runs on one seed
+\ for the whole run; building a zone borrows the dice with the zone's own
+\ seed and gives them back, so a zone is built the same every time and
+\ fate does not start again at every crossing.
+\
+\ A share is a part of 256. Drawing a share needs no division, which a roll
+\ of a die that is not a power of two does: 742 T-states a roll.
+
+module dice
+  1 value seed
+  1 value fate
+
+  : shake ( -- )
+    seed  seed 128 * xor  to seed
+    seed  seed 512 u/ xor  to seed
+    seed  seed 256 * xor  to seed
+  ;
+
+  : roll ( sides -- n )
+    shake
+    seed sides umod
+  ;
+
+  : one-in? ( n -- flag )           roll 0= ;
+
+  : draw ( -- share )
+    shake
+    seed 256 u/
+  ;
+
+  : chance? ( share -- flag )       draw share u< ;
+
+  : borrow ( own -- )               seed to fate  own to seed ;
+  : give-back ( -- )                fate to seed ;
+end

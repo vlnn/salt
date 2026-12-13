@@ -1,0 +1,136 @@
+\ map: the surface on one screen, a zone to a block of 2 by 2 cells. A zone
+\ you have been to takes the paper of its biome; the rest stay black. Each
+\ corner of a block holds one mark: you top left, the stairs of a site you
+\ have been to top right, the home of a legend you have met bottom left,
+\ and a place a quest has told you of bottom right. Under a cave the map
+\ shows the zone over it. A key under the map says what the marks mean.
+\
+\ What the map knows is kept beside it: a bit for each zone of the surface
+\ you have been to, and a bit for each faction whose legend you have met.
+\ A legend never leaves its zone, so meeting one is being in its zone.
+
+include ../life/factions.zf
+include keys.zf
+include log.zf
+include ../you/quests.zf
+include screen.zf
+include screens.zf
+include ../land/sight.zf
+include status.zf
+include text.zf
+include ../life/things.zf
+include ../land/world.zf
+include ../you/you.zf
+
+module map
+  16 constant visited-bytes
+  create visited visited-bytes allot
+  0 value met
+
+  0 constant yours   1 constant stairs   2 constant legend   3 constant told
+  #47 constant on-black
+  #40 constant bright
+  #07 constant plain
+  16 constant key-row
+
+  \ the bright paper of each biome, by biome number; a cave is never shown
+  bytes: papers   #70 #60 #50 #58 #00 #68 #78 ; bank 3
+
+  bytes: key-lines
+    z" MAP          any key goes back" z" @ you   > stairs   * a legend" z" ! told of"
+  ; bank 3
+
+  : byte ( zone -- addr )           world.surface 8 u/ visited + ;
+  : visited? ( zone -- flag )       zone byte c@  zone sight.mask and  0= 0= ;
+  : visit ( zone -- )               zone byte c@  zone sight.mask or  zone byte c! ;
+  : met? ( faction -- flag )        met  faction sight.mask and  0= 0= ;
+
+  : meet ( -- )
+    things.others for thing
+      thing things.here?  thing things.legend things.marked?  and if
+        met  thing factions.of sight.mask or  to met
+      then
+    next
+  ;
+
+  : forget ( -- )
+    visited visited-bytes walk  0 swap c!  next
+    0 to met
+  ;
+
+  : row ( zone corner -- n )        zone world.rank 2*  corner 2 u/ + ;
+  : column ( zone corner -- n )     zone world.band 2*  corner 1 and + ;
+  : cell ( zone corner -- addr )    zone corner row  zone corner column  screen.colour ;
+
+  : block ( zone -- )
+    : paper ( zone -- attr )        papers  zone world.biome +  c@ ;
+
+    4 times
+      zone paper  zone i cell  c!
+    next
+  ;
+
+  : sign ( zone corner char -- )
+    : ink ( attr -- attr )
+      attr 0= if  on-black exit  then
+      attr bright or
+    ;
+
+    zone corner cell c@ ink to text.attr
+    zone corner row  zone corner column  at
+    char emit
+  ;
+
+  : explored ( -- )
+    world.zones-a-stratum times
+      i visited? if
+        i block
+        i world.site? if  i stairs '>' sign  then
+      then
+    next
+  ;
+
+  : legends ( -- )
+    you.factions times
+      i met? if
+        quests.legend-places i + c@ quests.zone-of world.surface  legend '*' sign
+      then
+    next
+  ;
+
+  : tellings ( -- )
+    : told-of ( place quest -- )
+      quest quests.state 0= if  exit  then
+      place quests.zone-of world.surface  told '!' sign
+    ;
+
+    quests.heart-place quests.well told-of
+    quests.keeper-place quests.road told-of
+    quests.mind-place quests.sleeper told-of
+  ;
+
+  : key ( -- )
+    : line ( n -- )                 key-row 1+ n +  0 at  key-lines n log.nth type ;
+    : biome ( biome -- )            papers biome + c@ to text.attr  status.biome-words biome status.word type ;
+    : gap ( -- )                    plain to text.attr  space ;
+
+    plain to text.attr
+    0 line  1 line  2 line
+    key-row 5 +  0 at
+    world.dunes biome gap  world.marsh biome gap  world.canyon biome gap
+    world.ruins biome gap  world.river biome gap
+    key-row 6 +  0 at
+    world.village biome gap
+  ;
+
+  : show ( -- )
+    screens.page
+    explored
+    legends
+    tellings
+    you.zone world.surface yours '@' sign
+    key
+    keys.wait drop
+    screens.back
+  ;
+end bank 3

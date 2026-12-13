@@ -1,0 +1,206 @@
+\ screens: whatever asks you something, in page 3 with the prose. A
+\ question of one key is asked on the log's bottom row; the pack, the
+\ mutations, birth, the title and the end take the whole screen, and the
+\ zone is shown again whole after them.
+
+include ../land/dice.zf
+include ../you/gear.zf
+include ../you/growth.zf
+include keys.zf
+include ../life/kinds.zf
+include log.zf
+include ../life/mutations.zf
+include ../you/powers.zf
+include ../../rules.zf
+include text.zf
+include ../life/things.zf
+include ../land/time.zf
+include view.zf
+include ../you/you.zf
+
+module screens
+  #07 constant plain
+  #46 constant bright
+
+  bytes: questions
+    z" Which way?" z" 1 might 2 grace 3 grit 4 ego"
+    z" Choose a mutation, 1 to 3:" z" A-L use or wear, SPACE leave"
+    z" A key uses it, SPACE leaves" z" 1 wake it 2 silence it 3 share"
+    z" 1 might 2 grace 3 grit 4 ego"
+    z" Pick three mutations, A to P"
+  ; bank 3
+  0 constant which-way   1 constant raise   2 constant choose   3 constant packing
+  4 constant powering    5 constant sleeper 6 constant spread   7 constant picking
+
+  bytes: titles
+    z" S A L T" z" a roguelike of salt and mutation" z" press a key"
+    z" QWE ASD ZXC walk, S waits" z" G stairs R rest T talk F fight"
+    z" I pack M mutations L look P map"
+  ; bank 3
+
+  bytes: endings
+    z" You died." z" You woke the old mind." z" You silenced the old mind."
+    z" You shared water with the mind."
+  ; bank 3
+
+  bytes: endings-told
+    z" " z" The salt remembers the sea." z" The deep is quiet for good."
+    z" The sleeper dreams of rain."
+  ; bank 3
+
+  : ask ( question -- char )
+    log.line  questions question log.nth log.say
+    keys.wait
+  ; noinline
+
+  : heading ( -- heading )          which-way ask keys.heading-of ;
+  : digit ( char -- n )             '1' - ;
+
+  : page ( -- )                     plain to text.attr  cls ;
+  : back ( -- )                     view.clear ;
+
+  : raise-stat ( n -- )
+    n 0 = if  kinds.you kinds.might kinds.field dup c@ 1+ swap c! exit  then
+    n 1 = if  kinds.you kinds.grace kinds.field dup c@ 1+ swap c! exit  then
+    n 2 = if  1 +to you.grit exit  then
+    n 3 = if  1 +to you.ego  then
+  ; noinline
+
+  : stat-point ( -- )
+    begin  raise ask digit dup 4 u< 0= while  drop  repeat
+    raise-stat
+    growth.refresh
+  ; noinline
+
+  : new-mutation ( -- )
+    : lacking ( -- mutation )
+      begin
+        mutations.count dice.roll
+        mutations.yours over mutations.of?
+      while
+        drop
+      repeat
+    ;
+    : offer ( a b c -- )
+      log.line
+      z" 1 " log.say  log.mutation-names a log.nth log.say
+      z"  2 " log.say  log.mutation-names b log.nth log.say
+      log.line
+      z" 3 " log.say  log.mutation-names c log.nth log.say
+    ;
+    : pick ( a b c -- )
+      begin  choose ask digit dup 3 u< 0= while  drop  repeat
+      dup 0= if  drop a mutations.gain exit  then
+      1 = if  b mutations.gain exit  then
+      c mutations.gain
+    ;
+
+    : offered ( a b c -- )          a b c offer  a b c pick ;
+
+    lacking lacking lacking offered
+  ; noinline
+
+  : pack ( -- spent )
+    : row ( slot -- )
+      slot 2 + 2 at
+      'A' slot + emit  space
+      log.item-names  you.pack slot + c@  log.nth type
+      you.pack slot + c@  dup you.worn-weapon =  swap you.worn-armour =  or
+      you.pack slot + c@ gear.nothing = 0= and if  z"  (worn)" type  then
+    ;
+
+    page
+    0 2 at  z" Pack" type
+    you.pack-slots times  i row  next
+    packing ask 'A' -
+    dup you.pack-slots u< 0= if  drop back 0 exit  then
+    you.pack + gear.use
+    back
+    -1
+  ; noinline
+
+  : powers ( -- spent )
+    : row ( mutation -- )
+      mutation 2 + 2 at
+      'A' mutation + emit  space
+      log.mutation-names mutation log.nth type
+      mutation mutations.active? if  z"  MP " type  mutation mutations.cost u.  then
+    ;
+
+    page
+    0 2 at  z" Mutations" type
+    mutations.count times
+      mutations.yours i mutations.of? if  i row  then
+    next
+    powering ask 'A' -
+    back
+    dup mutations.count u< 0= if  drop 0 exit  then
+    powers.use
+  ; noinline
+
+  : title ( -- )
+    page
+    bright to text.attr
+    6 12 at  titles 0 log.nth type
+    plain to text.attr
+    8 0 at  titles 1 log.nth type
+    13 0 at  titles 3 log.nth type
+    14 0 at  titles 4 log.nth type
+    15 0 at  titles 5 log.nth type
+    20 10 at  titles 2 log.nth type
+    keys.wait drop
+  ; noinline
+
+  : birth ( -- )
+    : stats ( -- )
+      4 2 at  z" might " type  kinds.you kinds.might kinds.of u.
+      z" grace " type  kinds.you kinds.grace kinds.of u.
+      z" grit " type  you.grit u.
+      z" ego " type  you.ego u.
+    ;
+    : points ( -- )
+      rules.birth-points times
+        stats
+        begin  spread ask digit dup 4 u< 0= while  drop  repeat
+        raise-stat
+      next
+    ;
+    : choices ( -- )
+      : row ( mutation -- )
+        mutation u2/ 7 +  mutation 1 and 16 *  at
+        'A' mutation + emit space  log.mutation-names mutation log.nth type
+      ;
+
+      mutations.count times  i row  next
+      rules.birth-mutations times
+        begin  picking ask 'A' -  dup mutations.count u< 0= while  drop  repeat
+        mutations.gain
+      next
+    ;
+
+    page
+    0 2 at  z" Spread six points" type
+    stats points
+    page
+    choices
+    growth.refresh
+    growth.most-hp things.you things.hp!
+    growth.most-mp things.you things.mp!
+    back
+  ; noinline
+
+  : epitaph ( -- )
+    page
+    bright to text.attr
+    8 2 at  endings you.ending 1- log.nth type
+    plain to text.attr
+    10 2 at  endings-told you.ending 1- log.nth type
+    12 2 at  z" Day " type  time.day u.  z" level " type  you.level u.
+    you.ending you.died = if
+      14 2 at  z" Slain by " type
+      you.slain-by things.none = if  z" thirst and wounds" type  else  log.kind-names you.slain-by log.nth type  then
+    then
+    20 10 at  titles 2 log.nth type
+    keys.wait drop
+  ; noinline
+end bank 3

@@ -1,0 +1,77 @@
+\ status: the two rows of your state under the zone. The first holds HP,
+\ MP, water and level; the second the day and hour, the biome and tier of
+\ the zone, a letter for each condition you suffer, and your follower's HP.
+\ HP turns red under a quarter and water under 4 drams; the hour's word
+\ takes the colour of the sky. Both rows are written whole every turn.
+
+include ../life/kinds.zf
+include text.zf
+include ../life/things.zf
+include ../land/time.zf
+include ../land/world.zf
+include ../you/you.zf
+
+module status
+  16 constant first
+  17 constant second
+  #07 constant plain
+  #42 constant warning
+
+  bytes: hour-words   z" dawn " z" day  " z" dusk " z" night" ; bank 3
+  bytes: biome-words
+    z" dunes" z" marsh" z" canyon" z" ruins" z" cave" z" river" z" village"
+  ; bank 3
+  bytes: hour-colours   #46 #45 #42 #41 ; bank 3
+  bytes: condition-letters   'P' 'B' 'C' 'A' 'S' ; bank 3
+
+  : word ( table n -- addr )
+    : past ( addr -- addr )         begin  dup c@  while  1+  repeat  1+ ;
+    table  n times  past  next
+  ; noinline
+
+  : coloured ( attr -- )            to text.attr ;
+
+  : wipe ( row -- )                 row 0 at  plain coloured  32 spaces  row 0 at ;
+
+  : health ( -- )
+    : low? ( -- flag )              things.you things.hp 4 *  things.you kinds.hp things.stat  u< ;
+
+    low? if  warning  else  plain  then coloured
+    z" HP " type  things.you things.hp u.
+    plain coloured
+    z" MP " type  things.you things.mp u.
+  ; noinline
+
+  : drams ( -- )
+    you.water 4 u< if  warning  else  plain  then coloured
+    z" WATER " type  you.water u.
+    plain coloured
+    z" LV " type  you.level u.
+  ; noinline
+
+  : hour ( -- )
+    z" DAY " type  time.day u.
+    hour-colours time.hour + c@ coloured
+    hour-words time.hour word type
+    plain coloured
+  ; noinline
+
+  : place ( -- )
+    space
+    biome-words  you.zone world.biome  word type
+    z"  T" type  you.zone world.tier u.
+  ; noinline
+
+  : conditions ( -- )
+    warning coloured
+    5 times
+      things.you things.conditions  1 i times 2* next  and if  condition-letters i + c@ emit  then
+    next
+    plain coloured
+  ; noinline
+
+  : show ( -- )
+    first wipe   health drams
+    second wipe  hour place conditions
+  ; noinline
+end bank 3

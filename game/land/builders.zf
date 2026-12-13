@@ -1,0 +1,194 @@
+\ builders: each lays the terrain of the awake zone from the dice as they
+\ stand. They run once for each zone you come to, so they live in a page.
+\
+\ A biome lays every spot from one share drawn for it. Ruins and the
+\ village then raise rooms: a wall round each, with a door in the middle
+\ of its south side. A cave is closed by a rim of rock; a zone of the
+\ surface gets an open rim, so that whoever crosses into it lands on open
+\ ground. The village keeps its square open, where you are born. Stairs
+\ come last but for the rim, with open ground round them and a corridor
+\ dug from the stairs up to the stairs down.
+\
+\ Each biome is a call of its own: written into `build`, they made the
+\ compiler spend 26 s of a 40 s build on it. The stairs are split into
+\ calls for the same reason: as one word of 82 blocks the compiler never
+\ finished weighing it.
+
+include dice.zf
+include ../../rules.zf
+include world.zf
+include zone.zf
+
+module builders
+  : dunes ( -- )
+    : grain ( -- terrain )          rules.rock-of-dunes dice.chance? if  zone.rock  else  zone.salt  then ;
+
+    zone.spots for spot
+      grain spot zone.terrain!
+    next
+  ; noinline
+
+  : marsh ( -- )
+    : patch ( share -- terrain )
+      share  rules.brine-of-marsh  u< if  zone.brine exit  then
+      share  rules.brine-of-marsh rules.vine-of-marsh +  u< if  zone.vine exit  then
+      zone.salt
+    ;
+
+    zone.spots for spot
+      dice.draw patch  spot zone.terrain!
+    next
+  ; noinline
+
+  : canyon ( -- )
+    : patch ( share -- terrain )
+      share  rules.rock-of-canyon  u< if  zone.rock exit  then
+      share  rules.rock-of-canyon rules.rubble-of-canyon +  u< if  zone.rubble exit  then
+      zone.salt
+    ;
+
+    zone.spots for spot
+      dice.draw patch  spot zone.terrain!
+    next
+  ; noinline
+
+  : river ( -- )
+    : in-flow? ( spot -- flag )     zone.column rules.river-west -  rules.river-width u< ;
+    : flow ( share -- terrain )     rules.isle-of-river u< if  zone.salt  else  zone.brine  then ;
+    : shore ( share -- terrain )    rules.vine-of-river u< if  zone.vine  else  zone.salt  then ;
+    : patch ( spot share -- terrain )
+      spot in-flow? if  share flow exit  then
+      share shore
+    ;
+
+    zone.spots for spot
+      spot dice.draw patch  spot zone.terrain!
+    next
+  ; noinline
+
+  : strewn ( share terrain -- )
+    zone.spots for spot
+      share dice.chance? if  terrain  else  zone.salt  then  spot zone.terrain!
+    next
+  ; noinline
+
+  : cave ( -- )
+    : patch ( share -- terrain )
+      share  rules.rock-of-caves  u< if  zone.rock exit  then
+      share  rules.rock-of-caves rules.moss-of-caves +  u< if  zone.moss exit  then
+      zone.salt
+    ;
+
+    zone.spots for spot
+      dice.draw patch  spot zone.terrain!
+    next
+  ; noinline
+
+  : rooms ( count -- )
+    : room ( -- )
+      : raise ( corner width height -- )
+        : wall ( spot -- )          zone.wall spot zone.terrain! ;
+
+        corner  width 1+ for spot
+          spot wall
+          spot  height zone.width * +  wall
+        next
+        corner  height 1+ for spot by zone.width
+          spot wall
+          spot width + wall
+        next
+        zone.door  corner  height zone.width * +  width 2 u/ +  zone.terrain!
+      ; noinline
+
+      : corner ( -- spot )
+        : at ( left top -- spot )   top left zone.spot-at ;
+
+        dice.draw 15 and 2 +  dice.draw 7 and 1 +  at
+      ;
+
+      corner
+      dice.draw 7 and 5 +
+      dice.draw 3 and 3 +
+      raise
+    ;
+
+    count times  room  next
+  ; noinline
+
+  : rim! ( terrain -- )
+    : edge ( spot terrain -- )      terrain spot zone.terrain! ;
+
+    zone.north-edge for spot                  spot terrain edge  next
+    zone.south-edge for spot                  spot terrain edge  next
+    zone.west-edge  for spot by zone.width    spot terrain edge  next
+    zone.east-edge  for spot by zone.width    spot terrain edge  next
+  ; noinline
+
+  : stairs ( zone -- )
+    : clear-round ( spot -- )
+      spot zone.width - 1-  3 for top    zone.salt top zone.terrain!  next
+      spot 1-  3 for middle              zone.salt middle zone.terrain!  next
+      spot zone.width + 1-  3 for bottom  zone.salt bottom zone.terrain!  next
+    ; noinline
+
+    : dig ( start finish -- )
+      : span ( a b -- first count )   a b min  a b max a b min - 1+ ;
+      : across ( row a b -- )
+        a b span for column
+          zone.salt  row column zone.spot-at  zone.terrain!
+        next
+      ;
+      : along ( column a b -- )
+        a b span for row
+          zone.salt  row column zone.spot-at  zone.terrain!
+        next
+      ;
+
+      start zone.row  start zone.column  finish zone.column  across
+      finish zone.column  start zone.row  finish zone.row  along
+    ; noinline
+
+    : put ( terrain spot -- )
+      spot clear-round
+      terrain spot zone.terrain!
+    ;
+
+    : up ( zone -- )
+      : spot ( zone -- spot )       world.over world.stairs-spot ;
+
+      zone world.stairs-down? if  zone spot  zone world.stairs-spot  dig  then
+      zone.up  zone spot  put
+    ; noinline
+
+    zone world.stairs-up? if  zone up  then
+    zone world.stairs-down? if  zone.down  zone world.stairs-spot  put  then
+  ; noinline
+
+  : square ( -- spot )              zone.height 2 u/  zone.width 2 u/  zone.spot-at ;
+
+  : build ( zone -- )
+    : lay ( biome -- )
+      biome world.marsh = if  marsh exit  then
+      biome world.canyon = if  canyon exit  then
+      biome world.river = if  river exit  then
+      biome world.cave = if  cave exit  then
+      biome world.ruins = if
+        rules.rubble-of-ruins zone.rubble strewn
+        rules.rooms-of-ruins rooms
+        exit
+      then
+      biome world.village = if
+        rules.vine-of-village zone.vine strewn
+        rules.rooms-of-village rooms
+        square stairs.clear-round
+        exit
+      then
+      dunes
+    ;
+
+    zone world.biome lay
+    zone world.stratum if  zone.rock rim!  then
+    zone stairs
+    zone world.stratum 0= if  zone.salt rim!  then
+  ;
+end bank 0

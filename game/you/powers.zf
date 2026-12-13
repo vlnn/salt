@@ -1,0 +1,199 @@
+\ powers: the mutations that cost MP to use, in page 4. Flame hands burn
+\ every creature along four spots of a heading. Blink jumps you up to four
+\ spots along a heading, to the farthest free one you see. Far sight shows
+\ the whole zone until you leave it. Beguile makes the creature beside you
+\ your follower, one at a time. Sunder mind hurts the nearest hostile
+\ creature you see, past its armour. Force wall raises three spots of wall
+\ ahead, until the zone is built again. Dread makes all within three spots
+\ afraid. Foresight marks the moment: dying in this zone takes you back to it.
+\
+\ The mark is a copy of the things, who stands where, and your place, HP
+\ and the clock, kept in this page.
+
+include ../land/dice.zf
+include ../life/factions.zf
+include ../life/fight.zf
+include ../show/log.zf
+include ../life/mutations.zf
+include ../../rules.zf
+include ../show/screens.zf
+include ../land/sight.zf
+include ../life/things.zf
+include ../land/time.zf
+include ../land/world.zf
+include you.zf
+include ../land/zone.zf
+
+module powers
+  4 constant reach
+  255 constant nowhere
+  768 constant mark-bytes
+
+  create mark mark-bytes allot bank 4
+  0 value marked-zone bank 4
+  0 value marked-place bank 4
+  0 value marked-clock bank 4
+  255 value marked bank 4
+
+  : ahead ( spot heading -- spot )
+    : inside? ( row column -- flag )   row zone.height u<  column zone.width u<  and ;
+    : at? ( row column -- spot )
+      row column inside? 0= if  nowhere exit  then
+      row column zone.spot-at
+    ;
+
+    spot nowhere = if  nowhere exit  then
+    spot zone.row heading world.dy +  spot zone.column heading world.dx +  at?
+  ; noinline
+
+  : along ( n heading -- spot )     you.spot  n times  heading ahead  next ;
+
+  : flame ( heading -- )
+    : lick ( spot -- )
+      spot things.empty? if  exit  then
+      things.you  spot things.at  fight.scorch
+    ;
+
+    log.burns log.note
+    1 reach for n
+      n heading along nowhere = if  exit  then
+      n heading along sight.opaque? if  exit  then
+      n heading along lick
+    next
+  ; noinline
+
+  : blink ( heading -- )
+    : free? ( spot -- flag )
+      spot nowhere = if  0 exit  then
+      spot zone.open? 0= if  0 exit  then
+      spot things.empty? 0= if  0 exit  then
+      spot sight.seen?
+    ;
+
+    log.blinks log.note
+    reach times
+      you.spot heading ahead free? if
+        you.place heading world.beside to you.place
+        you.settle
+      then
+    next
+  ; noinline
+
+  : beguile ( heading -- )
+    : one ( thing -- )
+      thing things.none = if  log.no-one log.note exit  then
+      things.others for other
+        other things.follower things.unmark
+      next
+      thing things.follower things.mark
+      log.follows log.note
+    ;
+    : at ( spot -- thing )
+      spot nowhere = if  things.none exit  then
+      spot things.at
+    ;
+
+    1 heading along at one
+  ; noinline
+
+  : sunder ( -- )
+    : nearest ( -- thing )
+      things.none
+      things.others for thing
+        thing things.here? if
+          thing factions.hostile?  thing things.spot sight.seen?  and if  drop thing  then
+        then
+      next
+    ;
+    : hurt ( thing -- )
+      thing things.none = if  log.no-one log.note exit  then
+      things.you thing  rules.sunder-die dice.roll 1+  you.level 3 u/ +  fight.wound
+    ;
+
+    nearest hurt
+  ; noinline
+
+  : force-wall ( heading -- )
+    : raise ( spot -- )
+      spot nowhere = if  exit  then
+      spot things.empty? 0= if  exit  then
+      spot zone.open? 0= if  exit  then
+      zone.wall spot zone.terrain!
+    ;
+
+    log.walls log.note
+    1 3 for n
+      n heading along raise
+    next
+  ; noinline
+
+  : dread ( -- )
+    log.dreads log.note
+    things.others for thing
+      thing things.here? if
+        thing things.spot you.spot sight.distance  rules.dread-reach 1+ u< if
+          thing time.afraid time.afflict
+        then
+      then
+    next
+  ; noinline
+
+  : foresee ( -- )
+    : copy ( source target n -- )   n times  source i + c@  target i + c!  next ;
+
+    log.marks log.note
+    things.records mark things.table-bytes copy
+    things.occupants  mark things.table-bytes +  things.occupant-bytes copy
+    you.zone to marked-zone
+    you.place to marked-place
+    time.clock to marked-clock
+    0 to marked
+  ; noinline
+
+  : recall? ( -- flag )
+    : copy ( source target n -- )   n times  source i + c@  target i + c!  next ;
+
+    marked if  0 exit  then
+    marked-zone you.zone = 0= if  0 exit  then
+    mark things.records things.table-bytes copy
+    mark things.table-bytes +  things.occupants  things.occupant-bytes copy
+    marked-place to you.place
+    marked-clock to time.clock
+    255 to marked
+    0 to you.ending
+    -1
+  ; noinline
+
+  : forget ( -- )                   255 to marked ;
+
+  : use ( mutation -- spent )
+    : paid? ( mutation -- flag )
+      things.you things.mp  mutation mutations.cost  u< if  log.no-mp log.note 0 exit  then
+      things.you things.mp  mutation mutations.cost -  things.you things.mp!
+      -1
+    ;
+    : aimed ( mutation heading -- )
+      mutation mutations.flame = if  heading flame exit  then
+      mutation mutations.blink = if  heading blink exit  then
+      mutation mutations.beguile = if  heading beguile exit  then
+      heading force-wall
+    ;
+    : aimed? ( mutation -- flag )
+      mutation mutations.flame =  mutation mutations.blink = or
+      mutation mutations.beguile = or  mutation mutations.force-wall = or
+    ;
+    : unaimed ( mutation -- )
+      mutation mutations.far-sight = if  -1 to sight.far  log.sees-all log.note exit  then
+      mutation mutations.sunder = if  sunder exit  then
+      mutation mutations.dread = if  dread exit  then
+      foresee
+    ;
+
+    mutations.yours mutation mutations.of? 0= if  0 exit  then
+    mutation mutations.active? 0= if  log.nothing-here log.note 0 exit  then
+    mutation paid? 0= if  0 exit  then
+    mutation aimed? if  mutation  screens.heading  aimed -1 exit  then
+    mutation unaimed
+    -1
+  ; noinline
+end bank 4

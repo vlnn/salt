@@ -1,0 +1,163 @@
+\ quests: three, one after another, each with its state in a byte of
+\ yours: 0 not begun, 1 begun, 2 done. The village elder sends you down the
+\ cave under the first site of the canyon for a pump heart, which a rust
+\ drone carries two strata down. The pilgrims' legend then gives you a
+\ sealed urn for the urn-keeper beyond the river, through gnasher land.
+\ The urn-keeper sends you to the old mind at the bottom of the eastern
+\ ruin, which you may wake, silence or share water with: the three endings.
+\
+\ A legend waits at a place of its faction's: a surface zone, or a cave
+\ written as 128 + site * 4 + stratum. Talking to a legend that has no
+\ errand for you is the water ritual. A merchant buys an old coin and sells
+\ salve.
+
+include ../life/dwellers.zf
+include ../life/factions.zf
+include ../life/fight.zf
+include gear.zf
+include ../life/kinds.zf
+include ../show/log.zf
+include ../../rules.zf
+include ../show/screens.zf
+include ../life/things.zf
+include ../land/world.zf
+include you.zf
+
+module quests
+  0 constant well   1 constant road   2 constant sleeper
+  2 constant done
+  2 constant merchant
+
+  \ by faction: the legend's kind and its place
+  bytes: legend-kinds    3 4 8 10 13 14 16 17 ;
+  bytes: legend-places   65 69 37 72 103 137 150 158 ;
+
+  73 constant keeper-place
+  130 constant heart-place
+  159 constant mind-place
+  15 constant rust-drone
+
+  20 constant well-water
+  10 constant pay-standing
+  6 constant coin-water
+  4 constant salve-water
+  10 constant sharing-water
+
+  : state ( quest -- n )            you.quest-states + c@ ;
+  : state! ( n quest -- )           you.quest-states + c! ;
+
+  : zone-of ( place -- zone )
+    place 128 u< if  place exit  then
+    place 128 - 4 u/ world.site-zone
+    place 3 and world.zones-a-stratum *  +
+  ; noinline
+
+  : put ( kind -- thing )
+    : at ( kind spot -- thing )
+      spot dwellers.nobody = if  things.none exit  then
+      kind spot things.add
+    ;
+
+    kind dwellers.spot at
+  ; noinline
+
+  : settle ( zone -- )
+    : armed ( thing -- )
+      thing things.none = if  exit  then
+      gear.pump-heart thing things.carries!
+    ;
+    : legends ( zone -- )
+      : crown ( thing -- )
+        thing things.none = if  exit  then
+        thing things.legend things.mark
+        thing things.hp 2*  thing things.hp!
+      ;
+      : raise ( faction -- )        legend-kinds faction + c@ put crown ;
+
+      you.factions times
+        legend-places i + c@ zone-of  zone = if  i raise  then
+      next
+    ;
+
+    zone legends
+    zone keeper-place zone-of = if  kinds.urn-keeper put drop  then
+    zone heart-place zone-of = if  rust-drone put armed  then
+    zone mind-place zone-of = if  kinds.old-mind put drop  then
+  ; noinline
+
+  : ritual ( thing -- )
+    : pour ( thing -- )
+      rules.ritual-water negate +to you.water
+      rules.ritual-standing  thing factions.of  factions.shift
+      log.shares log.note
+    ;
+
+    you.water rules.ritual-water u< 0= if  thing pour exit  then
+    log.no-water log.note
+  ; noinline
+
+  : elder ( -- )
+    well state 0= if  1 well state!  log.well-begun log.note exit  then
+    well state done = if  log.welcome log.note exit  then
+    gear.pump-heart gear.holds? 0= if  log.well-waits log.note exit  then
+    gear.pump-heart gear.drop-one
+    you.water well-water +  rules.most-water min  to you.water
+    pay-standing factions.villagers factions.shift
+    done well state!
+    log.thanks log.note
+  ; noinline
+
+  : pilgrim ( thing -- )
+    road state 0=  well state done =  and 0= if  thing ritual exit  then
+    gear.urn gear.take
+    1 road state!
+    log.road-begun log.note
+  ; noinline
+
+  : keeper ( -- )
+    road state 1 =  gear.urn gear.holds?  and 0= if  log.keeper-waits log.note exit  then
+    gear.urn gear.drop-one
+    gear.tonic gear.take
+    pay-standing factions.pilgrims factions.shift
+    done road state!
+    1 sleeper state!
+    log.sleeper-begun log.note
+  ; noinline
+
+  : mind ( thing -- )
+    : share ( -- )
+      you.water sharing-water u< if  log.no-water log.note exit  then
+      you.shared to you.ending
+    ;
+    : choose ( thing n -- )
+      n 0 = if  you.woke to you.ending exit  then
+      n 1 = if  things.you thing fight.strike exit  then
+      n 2 = if  share  then
+    ;
+
+    thing  screens.sleeper screens.ask screens.digit  choose
+  ; noinline
+
+  : trade ( -- )
+    gear.coin gear.holds? if
+      gear.coin gear.drop-one
+      you.water coin-water +  rules.most-water min  to you.water
+      log.sold log.note exit
+    then
+    you.water salve-water u< if  log.no-water log.note exit  then
+    salve-water negate +to you.water
+    gear.salve gear.take
+  ; noinline
+
+  : talk ( thing -- )
+    : legend? ( thing -- flag )     thing things.legend things.marked? ;
+
+    thing things.kind-of kinds.elder = if  elder exit  then
+    thing things.kind-of kinds.urn-keeper = if  keeper exit  then
+    thing things.kind-of kinds.old-mind = if  thing mind exit  then
+    thing things.kind-of merchant = if  trade exit  then
+    thing legend? 0= if  log.sleeps-on log.note exit  then
+    thing factions.of factions.pilgrims = if  thing pilgrim exit  then
+    thing ritual
+  ; noinline
+end bank 6

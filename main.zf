@@ -1,0 +1,53 @@
+\ salt: a roguelike of salt and mutation for the Spectrum 128K.
+\
+\   uv run zf80 main.zf --machine 128k -o salt.z80
+
+include game/life/factions.zf
+include game/life/frozen.zf
+include game/show/map.zf
+include game/life/minds.zf
+include game/show/screens.zf
+include game/land/sight.zf
+include game/show/status.zf
+include game/land/time.zf
+include game/show/view.zf
+include game/land/world.zf
+include game/you/you.zf
+
+: turn ( -- )
+  sight.look
+  view.show
+  status.show
+  you.act times
+    minds.act
+    time.pass
+  next
+; noinline
+
+: live ( -- )
+  view.clear
+  you.arrive
+  begin
+    turn
+    you.done?
+  until
+; noinline
+
+: dream ( -- )
+  frames world.dream
+  frozen.melt
+  map.forget
+  factions.begin-standing
+  0 to time.clock
+  you.born
+; noinline
+
+: main ( -- )
+  begin
+    screens.title
+    dream
+    screens.birth
+    live
+    screens.epitaph
+  again
+;

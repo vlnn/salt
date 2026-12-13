@@ -1,0 +1,87 @@
+\ frozen: the things of every zone that is not awake, in page 7. Each of the
+\ 164 zones owns a slot of 81 bytes: a count and 16 records. The count is
+\ one more than the things kept, so a zone never thawed holds 0. A frozen
+\ record is 5 bytes: kind, place, hp and what it carries; MP comes back
+\ full and conditions clear while it waits.
+\
+\ A zone of the surface has the slot of its number; a cave has one of the
+\ 36 after them, three for each site.
+
+include dwellers.zf
+include ../you/quests.zf
+include things.zf
+include ../land/world.zf
+
+module frozen
+  16 constant most
+  5 constant record-bytes
+  81 constant slot-bytes
+  164 constant slots
+  13284 constant store-bytes
+
+  0 constant kind   1 constant place   3 constant hp   4 constant carries
+
+  create store store-bytes allot bank 7
+
+  : slot ( zone -- n )
+    zone world.stratum 0= if  zone exit  then
+    zone world.site 3 *  zone world.stratum +  1-  world.zones-a-stratum +
+  ;
+
+  : count-at ( zone -- addr )       slot slot-bytes *  store + ;
+  : record ( zone n -- addr )       zone count-at 1+  n record-bytes * + ;
+
+  : never? ( zone -- flag )         count-at c@ 0= ;
+
+  : melt ( -- )
+    slots times
+      0  store i slot-bytes * +  c!
+    next
+  ;
+
+  : kept ( zone -- n )              count-at c@ 1- ;
+
+  : keep ( zone -- )
+    : keepable? ( thing -- flag )
+      thing things.here? 0= if  0 exit  then
+      thing things.follower things.marked? 0=
+    ;
+    : put ( thing addr -- )
+      thing things.kind-of    addr kind + c!
+      thing things.place      addr place + !
+      thing things.hp         addr hp + c!
+      thing things.carries    addr carries + c!
+    ;
+    : add ( thing zone -- )
+      thing  zone  zone kept  record  put
+      zone kept 2 +  zone count-at c!
+    ;
+
+    1 zone count-at c!
+    things.others for thing
+      thing keepable?  zone kept most u<  and if  thing zone add  then
+    next
+  ;
+
+  : restore ( zone -- )
+    : revive ( addr -- )
+      : fill ( addr thing -- )
+        addr hp + c@       thing things.hp!
+        addr carries + c@  thing things.carries!
+      ;
+
+      addr kind + c@  addr place + @  things.add
+      dup things.none = if  drop exit  then
+      addr swap fill
+    ;
+
+    zone count-at c@ 1-  times
+      zone i record revive
+    next
+  ; noinline
+
+  : wake ( zone -- )
+    zone never? if  zone dwellers.draw  zone quests.settle exit  then
+    zone restore
+  ;
+end window 7

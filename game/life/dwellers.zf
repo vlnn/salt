@@ -1,0 +1,78 @@
+\ dwellers: who is in a zone the first time it thaws, drawn from the zone's
+\ own dice: 2 to 5 creatures and 2 to 5 plants of its biome, of a tier
+\ that fits the zone's. A kind fits a zone of tier t when its tier is t or
+\ less and more than t - 3, so the weakest kinds thin out to the east.
+\ A dweller stands on open ground away from the rim; a draw that finds no
+\ such spot or no kind that fits is lost.
+
+include ../land/dice.zf
+include kinds.zf
+include ../../rules.zf
+include things.zf
+include ../land/world.zf
+include ../land/zone.zf
+
+module dwellers
+  8 constant tries
+  255 constant nobody
+
+  : fits? ( kind zone -- flag )
+    : near? ( kind zone -- flag )
+      zone world.tier  kind kinds.tier kinds.of  u< if  0 exit  then
+      zone world.tier  kind kinds.tier kinds.of 3 +  u<
+    ;
+
+    kind kinds.count u< 0= if  0 exit  then
+    kind zone world.biome kinds.dwells? 0= if  0 exit  then
+    kind zone near?
+  ;
+
+  : kind-for ( zone plants -- kind )
+    : wanted? ( kind zone plants -- flag )
+      kind zone fits? 0= if  0 exit  then
+      kind kinds.plant kinds.trait?  plants =
+    ;
+
+    tries times
+      dice.draw 31 and  dup zone plants wanted? if  exit  then
+      drop
+    next
+    nobody
+  ; noinline
+
+  : spot ( -- spot )
+    : fit? ( spot -- flag )
+      spot zone.terrain zone.salt = 0= if  0 exit  then
+      spot things.empty? 0= if  0 exit  then
+      spot zone.row 1- zone.height 2 - u<
+      spot zone.column 1- zone.width 2 - u<  and
+    ;
+
+    tries times
+      dice.draw 2*  dice.draw 1 and +  dup fit? if  exit  then
+      drop
+    next
+    nobody
+  ; noinline
+
+  : settle ( zone plants -- )
+    : put ( kind spot -- )
+      kind nobody = if  exit  then
+      spot nobody = if  exit  then
+      kind spot things.add drop
+    ;
+
+    zone plants kind-for  spot  put
+  ; noinline
+
+  : group ( zone plants -- )
+    dice.draw 3 and 2 +  times
+      zone plants settle
+    next
+  ; noinline
+
+  : draw ( zone -- )
+    zone 0 group
+    zone -1 group
+  ;
+end bank 0

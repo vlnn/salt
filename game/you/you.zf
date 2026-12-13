@@ -1,0 +1,264 @@
+\ you: the one who plays. Where you stand is a place and a depth; the zone
+\ and the spot under you are worked out from them. Your place is the truth,
+\ and thing 0's spot is written from it whenever you settle: the two must
+\ be kept in step.
+\
+\ What only you have lies here, beside the table of things: water, your
+\ growth, your standing with the factions, the pack, what you wear and the
+\ state of the quests. Your stats in a strike are kind 0's row.
+
+include ../../rules.zf
+include ../show/view.zf
+include ../land/time.zf
+include ../land/sight.zf
+include ../show/screens.zf
+include quests.zf
+include powers.zf
+include ../show/log.zf
+include ../show/map.zf
+include ../life/kinds.zf
+include ../show/cursor.zf
+include ../show/keys.zf
+include gear.zf
+include ../life/fight.zf
+include ../life/factions.zf
+include ../life/things.zf
+include ../land/world.zf
+include ../land/zone.zf
+
+module you
+  0 value place
+  0 value depth
+  0 value water
+  0 value experience
+  1 value level
+  1 value grit
+  1 value ego
+  0 value worn-weapon
+  0 value worn-armour
+  0 value ending                  \ why the run is over, or 0 while it goes on
+  0 value slain-by                \ the kind that killed you
+
+  12 constant pack-slots
+  8 constant factions
+  3 constant quests
+
+  create standing factions allot
+  create pack pack-slots allot
+  create quest-states quests allot
+
+  1 constant died   2 constant woke   3 constant silenced   4 constant shared
+
+  : zone ( -- zone )                place world.zone-of  depth world.zones-a-stratum * + ;
+  : spot ( -- spot )                place world.spot-of ;
+  : done? ( -- flag )               ending 0= 0= ;
+
+  0 value resting                 \ turns of rest still to come
+  255 value companion             \ the kind of your follower while you cross
+  0 value companion-hp
+
+  : settle ( -- )
+    spot things.empty? 0= if  spot things.at things.forget  then
+    things.you spot things.move
+  ; noinline
+
+  : part ( -- )
+    things.others for thing
+      thing things.here?  thing things.follower things.marked?  and if
+        thing things.kind-of to companion
+        thing things.hp to companion-hp
+      then
+    next
+  ; noinline
+
+  : neighbour ( heading -- thing )
+    place heading world.ends? if  things.none exit  then
+    place heading world.beside world.zone-of  place world.zone-of = 0= if  things.none exit  then
+    place heading world.beside world.spot-of things.at
+  ;
+
+  : rejoin ( -- )
+    : join ( thing -- )
+      thing things.none = if  exit  then
+      companion-hp thing things.hp!
+      255 to companion
+    ;
+    : beside ( heading -- )
+      heading neighbour things.none = 0= if  exit  then
+      companion 255 = if  exit  then
+      place heading world.ends? if  exit  then
+      place heading world.beside world.zone-of  place world.zone-of = 0= if  exit  then
+      place heading world.beside world.spot-of zone.open? 0= if  exit  then
+      companion  place heading world.beside world.spot-of  things.follower or  things.add  join
+    ;
+
+    world.headings for heading  heading beside  next
+    255 to companion
+  ; noinline
+
+  : arrive ( -- )
+    zone zone.thaw
+    settle
+    sight.forget
+    0 to sight.far
+    powers.forget
+    time.lull
+    rejoin
+    zone map.visit
+    map.meet
+    view.forget
+  ; noinline
+
+  : leave ( -- )
+    part
+    zone.freeze
+  ; noinline
+
+  : climb ( strata -- turns )
+    leave
+    strata +to depth
+    arrive
+    strata 0 > if  log.descends  else  log.ascends  then  log.note
+    1
+  ; noinline
+
+  : stairs ( -- turns )
+    spot zone.terrain zone.down = if  1 climb exit  then
+    spot zone.terrain zone.up = if  -1 climb exit  then
+    log.no-stairs log.note
+    0
+  ; noinline
+
+  : bump ( thing there -- turns )
+    : burst ( thing -- )
+      log.bursts log.note
+      things.you time.confused time.afflict
+      thing things.forget
+    ;
+    : swap-with ( thing -- )
+      things.you thing things.trade
+      log.swaps log.note
+    ;
+
+    thing things.kind-of kinds.gathered kinds.trait? if  thing gear.gather 1 exit  then
+    thing things.kind-of kinds.sporepuff = if  thing burst 1 exit  then
+    thing factions.hostile? if  things.you thing fight.strike 1 exit  then
+    there to place
+    thing swap-with
+    1
+  ; noinline
+
+  : step ( heading -- turns )
+    : cross ( there -- turns )
+      leave
+      there to place
+      arrive
+      1
+    ;
+    : walk-to ( there -- turns )
+      there world.spot-of zone.open? 0= if  0 exit  then
+      there to place
+      settle
+      spot zone.terrain zone.brine = if  2 exit  then
+      1
+    ;
+    : onto ( there -- turns )
+      there world.zone-of  place world.zone-of = 0= if
+        depth if  0 exit  then
+        there cross exit
+      then
+      there world.spot-of things.empty? 0= if  there world.spot-of things.at  there bump exit  then
+      there walk-to
+    ;
+
+    heading world.nowhere 2 u/ = if  1 exit  then
+    place heading world.ends? if  0 exit  then
+    place heading world.beside onto
+  ; noinline
+
+  : watched? ( -- flag )
+    things.others for thing
+      thing things.here? if
+        thing factions.hostile?  thing things.spot sight.seen?  and if  -1 exit  then
+      then
+    next
+    0
+  ; noinline
+
+  : rest-on ( -- turns )
+    watched? if  0 to resting  0 exit  then
+    -1 +to resting
+    1
+  ;
+
+  : obey ( char -- turns )
+    : talk ( -- turns )
+      : to-thing ( thing -- turns )
+        thing things.none = if  log.no-one log.note 0 exit  then
+        thing quests.talk
+        1
+      ;
+
+      screens.heading neighbour to-thing
+    ;
+    : fight ( -- turns )
+      : at-thing ( thing -- turns )
+        thing things.none = if  log.no-one log.note 0 exit  then
+        things.you thing fight.strike
+        1
+      ;
+
+      screens.heading neighbour at-thing
+    ;
+    : rest ( -- turns )
+      rules.watch  time.clock rules.watch 1- and  -  to resting
+      log.rests log.note
+      0
+    ;
+
+    char keys.heading-of world.nowhere = 0= if  char keys.heading-of step exit  then
+    char keys.stairs = if  stairs exit  then
+    char keys.rest = if  rest exit  then
+    char keys.talk = if  talk exit  then
+    char keys.fight = if  fight exit  then
+    char keys.pack = if  screens.pack 1 and exit  then
+    char keys.mutate = if  screens.powers 1 and exit  then
+    char keys.look = if  cursor.look-around 0 exit  then
+    char keys.map = if  map.show 0 exit  then
+    0
+  ; noinline
+
+  : act ( -- turns )
+    resting if  rest-on exit  then
+    keys.wait obey
+  ; noinline
+
+  : born ( -- )
+    : plain ( -- )
+      kinds.you kinds.mutations kinds.field  0 swap !
+      1 kinds.you kinds.might kinds.field c!
+      1 kinds.you kinds.grace kinds.field c!
+      0 kinds.you kinds.armour kinds.field c!
+      2 kinds.you kinds.die kinds.field c!
+    ;
+
+    plain
+    1 to grit
+    1 to ego
+    255 to companion
+    0 to resting
+    rules.village-zone world.middle-of to place
+    0 to depth
+    rules.water-at-birth to water
+    0 to experience
+    1 to level
+    0 to ending
+    0 to worn-weapon
+    0 to worn-armour
+    pack pack-slots walk  0 swap c!  next
+    quest-states quests walk  0 swap c!  next
+    gear.dagger gear.take  gear.dagger gear.wear
+    gear.hide gear.take  gear.hide gear.wear
+    gear.salve gear.take
+  ; noinline
+end

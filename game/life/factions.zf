@@ -1,0 +1,52 @@
+\ factions: eight, and your standing with each, a signed byte kept in you.
+\ A faction is hostile while your standing with it is below zero, and
+\ friendly while it is above. Slaying one of its own lowers your standing
+\ with it and raises it with its enemies. Sharing water with a legend
+\ raises it with the legend's faction.
+\
+\ A legend is a creature marked so: each faction has one, with a name built
+\ from syllables of the world's seed.
+
+include kinds.zf
+include ../../rules.zf
+include things.zf
+include ../you/you.zf
+
+module factions
+  0 constant villagers   1 constant pilgrims   2 constant beasts    3 constant gnashers
+  4 constant tidefolk    5 constant bloom      6 constant machines  7 constant deep
+
+  \ who hates whom: a bit for each faction, by number
+  bytes: enemies   8 8 16 3 4 64 32 0 ;
+
+  : of ( thing -- faction )         things.kind-of kinds.faction kinds.of ;
+  : standing ( faction -- n )
+    you.standing faction + c@
+    dup 128 and if  256 -  then
+  ; noinline
+  : standing! ( n faction -- )      n -100 max 100 min  you.standing faction + c! ;
+  : shift ( n faction -- )          faction standing n +  faction standing! ;
+
+  : hostile? ( thing -- flag )      of standing 0 < ;
+  : friendly? ( thing -- flag )     of standing 0 > ;
+
+  : begin-standing ( -- )
+    you.factions times
+      rules.first-standing i + c@  you.standing i + c!
+    next
+  ; noinline
+
+  : slain ( kind -- )
+    : enemy? ( faction other -- flag )
+      enemies faction + c@  1 other times 2* next  and 0= 0=
+    ;
+    : against ( faction -- )
+      rules.slaying-standing negate  faction shift
+      you.factions times
+        faction i enemy? if  rules.enemy-standing i shift  then
+      next
+    ;
+
+    kind kinds.faction kinds.of against
+  ; noinline
+end bank 6

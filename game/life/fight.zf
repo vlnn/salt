@@ -1,0 +1,126 @@
+\ fight: a strike in two steps, on the stats of the striker's and the
+\ target's kinds. To hit, d20 + grace must reach 10 + the target's dodge.
+\ Then three rolls of d8 + might against armour + 4: each that beats it
+\ is one roll of the weapon's die. None means the blow fails to penetrate.
+\
+\ Whoever is hurt wakes. Whoever reaches 0 HP dies: you end the run, a
+\ creature is gone, and its faction thinks less of you if you struck it.
+
+include ../land/dice.zf
+include factions.zf
+include ../you/gear.zf
+include ../you/growth.zf
+include kinds.zf
+include ../show/log.zf
+include mutations.zf
+include ../you/powers.zf
+include ../../rules.zf
+include things.zf
+include ../land/time.zf
+include ../you/you.zf
+
+module fight
+  : dodge ( thing -- n )
+    thing kinds.grace things.stat
+    thing mutations.carapace mutations.has? if  rules.carapace-dodge -  then
+  ; noinline
+
+  : armour ( thing -- n )
+    thing kinds.armour things.stat
+    thing mutations.carapace mutations.has? if  rules.carapace-armour +  then
+  ; noinline
+
+  : hits? ( striker target -- flag )
+    rules.hit-die dice.roll 1+  striker kinds.grace things.stat +
+    rules.hit-base  target dodge +  u< 0=
+  ; noinline
+
+  : damage ( striker target -- n )
+    : blow ( striker target -- n )
+      : pierces? ( striker target -- flag )
+        target armour rules.penetration-base +
+        rules.penetration-die dice.roll 1+  striker kinds.might things.stat +
+        u<
+      ;
+
+      striker target pierces? if  striker kinds.die things.stat dice.roll 1+ exit  then
+      0
+    ;
+
+    0
+    rules.penetrations times
+      striker target blow +
+    next
+  ; noinline
+
+  : die ( slayer thing -- )
+    : of-you ( slayer -- )
+      : killer ( slayer -- kind )
+        slayer things.none = if  things.none exit  then
+        slayer things.kind-of
+      ;
+
+      slayer killer to you.slain-by
+      you.died to you.ending
+    ;
+    : of-it ( slayer thing -- )
+      thing log.dies
+      thing things.kind-of kinds.old-mind = if  you.silenced to you.ending  then
+      slayer things.you = if
+        thing things.kind-of growth.slain
+        thing things.kind-of factions.slain
+        thing things.carries gear.take
+      then
+      thing things.forget
+    ;
+
+    thing things.you = if
+      powers.recall? if  exit  then
+      slayer of-you exit
+    then
+    slayer thing of-it
+  ; noinline
+
+  : wound ( slayer thing n -- )
+    thing things.asleep things.unmark
+    thing things.hp n -  0 max  thing things.hp!
+    thing things.hp 0= if  slayer thing die  then
+  ; noinline
+
+  : blow ( striker target -- )
+    : landed ( striker target -- )
+      : hurt ( striker target n -- )
+        striker target n log.strikes
+        striker target n wound
+      ;
+      : quills ( striker target -- )
+        target mutations.quills mutations.has? 0= if  exit  then
+        target striker rules.quill-hurt wound
+      ;
+
+      striker target  striker target damage  hurt
+      target things.here? if  striker target quills  then
+    ;
+
+    striker target hits? 0= if  striker target log.misses exit  then
+    striker target landed
+  ; noinline
+
+  : strike ( striker target -- )
+    striker target blow
+    striker mutations.arms mutations.has? 0= if  exit  then
+    target things.here? 0= if  exit  then
+    striker target blow
+  ; noinline
+  : scorch ( caster target -- )
+    caster target  rules.flame-die dice.roll 1+  wound
+    target things.here? 0= if  exit  then
+    target time.burning time.afflict
+  ; noinline
+
+  : burn ( caster target -- )
+    log.burns log.note
+    caster things.mp  mutations.flame mutations.cost -  caster things.mp!
+    caster target scorch
+  ; noinline
+end bank 4

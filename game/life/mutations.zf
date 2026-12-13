@@ -1,0 +1,25 @@
+\ mutations: sixteen, so the mutations of a kind are one cell, a bit each.
+\ A mutation has no level of its own: its strength grows with your level
+\ and ego. The first seven and the last are always on; the rest cost MP to
+\ use, as `rules.mutation-costs` says.
+
+include kinds.zf
+include ../../rules.zf
+include things.zf
+
+module mutations
+  0 constant carapace    1 constant quills      2 constant legs        3 constant night-eyes
+  4 constant sun-skin    5 constant regrowth    6 constant arms        7 constant flame
+  8 constant blink       9 constant far-sight   10 constant beguile    11 constant sunder
+  12 constant force-wall 13 constant dread      14 constant foresight  15 constant still-mind
+
+  16 constant count
+
+  : bit ( mutation -- mask )        1  swap times  2*  next ;
+  : of? ( bits mutation -- flag )   bit and 0= 0= ;
+  : has? ( thing mutation -- flag ) thing things.kind-of kinds.mutations-of  mutation of? ;
+  : cost ( mutation -- mp )         rules.mutation-costs + c@ ;
+  : active? ( mutation -- flag )    cost 0= 0= ;
+  : yours ( -- bits )               things.you things.kind-of kinds.mutations-of ;
+  : gain ( mutation -- )            yours  mutation bit or  kinds.you kinds.mutations kinds.field ! ;
+end

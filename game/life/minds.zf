@@ -1,0 +1,148 @@
+\ minds: what each creature does with its turn. A plant stays where it is,
+\ and a thornwhip strikes you when you stand beside it. A sleeper wakes
+\ when you come within `waking-reach`. A hostile creature that sees you
+\ closes and strikes, breathes flame if it can, and flees below a quarter
+\ of its HP; afraid, it flees whatever its HP. A follower keeps beside you.
+\ The rest wander. A slow creature acts every second turn, a fast one twice.
+
+include ../land/dice.zf
+include fight.zf
+include factions.zf
+include kinds.zf
+include mutations.zf
+include ../../rules.zf
+include ../land/sight.zf
+include things.zf
+include ../land/time.zf
+include ../you/you.zf
+include ../land/world.zf
+include ../land/zone.zf
+
+module minds
+  255 constant nowhere
+
+  : beside ( spot heading -- spot )
+    : inside? ( row column -- flag )
+      row zone.height u<  column zone.width u<  and
+    ;
+
+    spot zone.row heading world.dy +
+    spot zone.column heading world.dx +
+    2dup inside? 0= if  2drop nowhere exit  then
+    zone.spot-at
+  ; noinline
+
+  : free? ( spot -- flag )
+    spot nowhere = if  0 exit  then
+    spot zone.open? 0= if  0 exit  then
+    spot things.empty?
+  ;
+
+  : go ( thing heading -- moved )
+    : onto ( thing there -- moved )
+      there free? 0= if  0 exit  then
+      thing there things.move
+      -1
+    ;
+
+    thing  thing things.spot heading beside  onto
+  ; noinline
+
+  : heading-to ( from goal -- heading )
+    : sign ( n -- step )
+      n 0 < if  -1 exit  then
+      n 0 > if  1 exit  then
+      0
+    ;
+
+    goal zone.row from zone.row - sign 1+ 3 *
+    goal zone.column from zone.column - sign 1+ +
+  ;
+
+  : toward ( thing goal -- )
+    : straight ( heading -- heading )   3 umod 3 + ;
+    : sideways ( heading -- heading )   3 u/ 3 * 1+ ;
+
+    thing  thing things.spot goal heading-to  go if  exit  then
+    thing  thing things.spot goal heading-to straight  go if  exit  then
+    thing  thing things.spot goal heading-to sideways  go drop
+  ; noinline
+
+  : away ( thing goal -- )
+    thing  world.nowhere 1-  thing things.spot goal heading-to -  go drop
+  ; noinline
+
+  : wander ( thing -- )
+    2 dice.one-in? 0= if  thing  world.nowhere dice.roll  go drop  then
+  ; noinline
+
+  : beside-you? ( thing -- flag )
+    thing things.spot  things.you things.spot  sight.distance 1 =
+  ;
+
+  : fearful? ( thing -- flag )
+    thing time.afraid time.afflicted? if  -1 exit  then
+    thing things.hp rules.fleeing-part *  thing kinds.hp things.stat  u<
+  ; noinline
+
+  : breathes? ( thing -- flag )
+    thing mutations.flame mutations.has? 0= if  0 exit  then
+    thing things.mp mutations.flame mutations.cost u< if  0 exit  then
+    thing things.spot  things.you things.spot  sight.distance  rules.flame-reach 1+ u<
+  ; noinline
+
+  : hunt ( thing -- )
+    thing fearful? if  thing  things.you things.spot  away exit  then
+    thing beside-you? if  thing things.you fight.strike exit  then
+    thing breathes? if  thing things.you fight.burn exit  then
+    thing  things.you things.spot  toward
+  ; noinline
+
+  : think ( thing -- )
+    : rouse ( thing -- )
+      thing things.spot  things.you things.spot  sight.distance  rules.waking-reach 1+ u< 0= if  exit  then
+      thing things.asleep things.unmark
+    ;
+    : awake ( thing -- )
+      thing time.stunned time.afflicted? if  exit  then
+      thing time.confused time.afflicted? if  thing wander exit  then
+      thing things.follower things.marked? if  thing  things.you things.spot  toward exit  then
+      thing factions.hostile? thing time.afraid time.afflicted? or if
+        thing things.you sight.sees? if  thing hunt exit  then
+      then
+      thing wander
+    ;
+
+    thing things.asleep things.marked? if  thing rouse exit  then
+    thing awake
+  ; noinline
+
+  : grow ( thing -- )
+    thing things.kind-of kinds.gathered kinds.trait? if  exit  then
+    thing factions.hostile? 0= if  exit  then
+    thing beside-you? if  thing things.you fight.strike  then
+  ; noinline
+
+  : turn ( thing -- )
+    : speed ( thing -- n )
+      thing mutations.legs mutations.has? if  kinds.fast exit  then
+      thing things.kind-of kinds.speed
+    ;
+    : by-speed ( thing -- )
+      thing speed kinds.slow =  time.clock 1 and  and if  exit  then
+      thing think
+      thing speed kinds.fast = 0= if  exit  then
+      thing things.here? if  thing think  then
+    ;
+
+    thing things.kind-of kinds.plant kinds.trait? if  thing grow exit  then
+    thing by-speed
+  ; noinline
+
+  : act ( -- )
+    things.others for thing
+      thing things.here? if  thing turn  then
+      you.done? if  exit  then
+    next
+  ; noinline
+end bank 6

@@ -1,0 +1,100 @@
+\ gear: the pack of 12 slots, and what you wear. An item is a number;
+\ 0 is an empty slot. Weapons and armours are worn by writing their die or
+\ armour into your row of kinds, so a strike needs nothing more.
+
+include ../land/dice.zf
+include growth.zf
+include ../life/kinds.zf
+include ../show/log.zf
+include ../life/mutations.zf
+include ../../rules.zf
+include ../life/things.zf
+include you.zf
+
+module gear
+  0 constant nothing
+  1 constant dagger   2 constant spear    3 constant axe
+  4 constant hide     5 constant shell    6 constant plate
+  7 constant salve    8 constant tonic
+  9 constant pump-heart   10 constant urn   11 constant coin
+
+  \ what wearing each item gives: the weapon's die, or armour
+  bytes: dice-of     0 4 6 8 0 0 0 0 0 0 0 0 ;
+  bytes: armour-of   0 0 0 0 1 2 3 0 0 0 0 0 ;
+
+  : slots ( -- first count )        you.pack you.pack-slots ;
+  : weapon? ( item -- flag )        dice-of + c@ 0= 0= ;
+  : armour? ( item -- flag )        armour-of + c@ 0= 0= ;
+
+  : free ( -- addr )
+    slots walk
+      dup c@ nothing = if  exit  then
+      drop
+    next
+    0
+  ; noinline
+
+  : holds? ( item -- flag )
+    slots walk
+      c@ item = if  -1 exit  then
+    next
+    0
+  ; noinline
+
+  : drop-one ( item -- )
+    slots walk
+      dup c@ item = if  nothing swap c!  exit  then
+      drop
+    next
+  ; noinline
+
+  : take ( item -- )
+    item nothing = if  exit  then
+    free 0= if  log.pack-full exit  then
+    item free c!
+    item log.takes
+  ; noinline
+
+  : wear ( item -- )
+    : weapon ( item -- )
+      item to you.worn-weapon
+      item dice-of + c@  kinds.you kinds.die kinds.field c!
+    ;
+    : armour ( item -- )
+      item to you.worn-armour
+      item armour-of + c@  kinds.you kinds.armour kinds.field c!
+    ;
+
+    item weapon? if  item weapon  then
+    item armour? if  item armour  then
+  ; noinline
+
+  : use ( slot -- )
+    : heal ( -- )
+      things.you things.hp rules.salve-heal +  growth.most-hp min  things.you things.hp!
+    ;
+    : mutate ( -- )                 mutations.count dice.roll mutations.gain ;
+
+    slot c@ salve = if  nothing slot c!  heal exit  then
+    slot c@ tonic = if  nothing slot c!  mutate exit  then
+    slot c@ wear
+  ; noinline
+  : gather ( thing -- )
+    : by-kind ( kind -- )
+      kind kinds.dewgourd = if
+        you.water  rules.gourd-water dice.roll 1+ +  rules.most-water min  to you.water
+        exit
+      then
+      kind kinds.bitterroot = if
+        things.you things.hp rules.salve-heal +  growth.most-hp min  things.you things.hp!
+        log.heals log.note exit
+      then
+      growth.most-mp things.you things.mp!
+      log.fresh-mp log.note
+    ;
+
+    thing things.kind-of log.gathers
+    thing things.kind-of by-kind
+    thing things.forget
+  ; noinline
+end bank 4

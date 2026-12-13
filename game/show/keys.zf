@@ -1,0 +1,30 @@
+\ keys: the keyboard. The nine keys of the headings lie as the headings do:
+\ Q W E over A S D over Z X C. The commands beside them are letters too.
+
+include io.zf
+include ../land/world.zf
+
+module keys
+  bytes: compass   z" QWEASDZXC" ;
+
+  'G' constant stairs
+  'R' constant rest
+  'T' constant talk
+  'F' constant fight
+  'I' constant pack
+  'M' constant mutate
+  'L' constant look
+  'P' constant map
+
+  : wait ( -- char )
+    begin  io.pressed 0=  until
+    0  begin  drop io.pressed  dup until
+  ;
+
+  : heading-of ( char -- heading )
+    world.headings for heading
+      compass heading + c@  char = if  heading exit  then
+    next
+    world.nowhere
+  ;
+end

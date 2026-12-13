@@ -1,0 +1,126 @@
+\ time: the clock, a turn at a time. A day is 1,024 turns in eight watches
+\ of 128; the first four watches are the day's half and the rest the
+\ night's. Every so many turns everyone heals and regains MP, and you drink
+\ a dram; with no water left you stop healing and lose HP instead.
+\
+\ A condition is one bit of a thing's byte, and each wears off by a chance
+\ every turn, so no timers are kept. Poison and burning hurt while they
+\ last. When a half of the day begins, the kinds of the other half fall
+\ asleep and those of this half wake.
+
+include dice.zf
+include ../life/fight.zf
+include ../life/kinds.zf
+include ../show/log.zf
+include ../life/mutations.zf
+include ../../rules.zf
+include ../life/things.zf
+include ../you/you.zf
+
+module time
+  0 value clock
+
+  1 constant poisoned   2 constant burning    4 constant confused   8 constant afraid
+  16 constant stunned   32 constant beguiled
+
+  bytes: hours   0 1 1 1 2 3 3 3 ;
+
+  : watch ( -- n )                  clock rules.watch u/ 7 and ;
+  : hour ( -- n )                   hours watch + c@ ;
+  : day ( -- n )                    clock rules.day u/ 1+ ;
+  : by-day? ( -- flag )             watch 4 u< ;
+  : every? ( turns -- flag )        clock turns 1- and 0= ;
+
+  : afflicted? ( thing condition -- flag )   thing things.conditions condition and 0= 0= ;
+  : afflict ( thing condition -- )  thing things.conditions condition or  thing things.conditions! ;
+
+  : drink ( -- )
+    : spared? ( -- flag )
+      things.you mutations.sun-skin mutations.has? 0= if  0 exit  then
+      you.depth 0= by-day? and  clock rules.thirst-every and 0= 0= and
+    ;
+
+    spared? if  exit  then
+    you.water 0= if  log.parched log.note exit  then
+    -1 +to you.water
+    you.water 4 u< if  log.thirsty log.note  then
+  ;
+
+  : heal ( thing -- )
+    : interval ( thing -- turns )
+      thing mutations.regrowth mutations.has? if  rules.heal-every 4 u/ exit  then
+      rules.heal-every
+    ;
+    : parched? ( thing -- flag )    thing things.you =  you.water 0= and ;
+
+    thing interval every? 0= if  exit  then
+    thing parched? if  exit  then
+    thing things.hp  thing kinds.hp things.stat  u< if  thing things.hp 1+  thing things.hp!  then
+  ;
+
+  : refresh ( thing -- )
+    : interval ( thing -- turns )
+      thing mutations.still-mind mutations.has? if  rules.mp-every 2 u/ exit  then
+      rules.mp-every
+    ;
+
+    thing interval every? 0= if  exit  then
+    thing things.mp  thing kinds.mp things.stat  u< if  thing things.mp 1+  thing things.mp!  then
+  ;
+
+  : suffer ( thing -- )
+    : worn ( thing -- )
+      : bit ( thing condition -- )
+        thing condition afflicted? 0= if  exit  then
+        rules.wear-off dice.chance? 0= if  exit  then
+        thing things.conditions  condition -1 xor and  thing things.conditions!
+      ;
+
+      thing poisoned bit   thing burning bit   thing confused bit
+      thing afraid bit     thing stunned bit
+    ;
+
+    thing things.conditions 0= if  exit  then
+    thing poisoned afflicted? if  things.none thing 1 fight.wound  then
+    thing things.here? 0= if  exit  then
+    thing burning afflicted? if  things.none thing 2 fight.wound  then
+    thing things.here? 0= if  exit  then
+    thing worn
+  ;
+
+  : lull ( -- )
+    : sleepy? ( thing -- flag )
+      thing things.kind-of kinds.mindless kinds.trait? if  0 exit  then
+      thing things.kind-of kinds.nocturnal kinds.trait?  by-day? =
+    ;
+
+    things.others for thing
+      thing things.here? if
+        thing sleepy? if  thing things.asleep things.mark  else  thing things.asleep things.unmark  then
+      then
+    next
+  ;
+
+  : pass ( -- )
+    : bodies ( -- )
+      things.all for thing
+        thing things.here? if
+          thing heal
+          thing refresh
+          thing suffer
+        then
+      next
+    ;
+    : parch ( -- )
+      you.water 0= 0= if  exit  then
+      rules.parch-every every? 0= if  exit  then
+      things.none things.you 1 fight.wound
+    ;
+
+    1 +to clock
+    rules.thirst-every every? if  drink  then
+    parch
+    bodies
+    rules.watch every? watch 4 umod 0= and if  lull  then
+  ; noinline
+end

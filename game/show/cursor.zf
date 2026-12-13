@@ -1,0 +1,69 @@
+\ cursor: the looking cursor. It starts where you stand and moves along the
+\ headings without spending a turn, and the log's bottom row says what is
+\ under it: who stands there and how they feel about you, or the ground,
+\ or that you have not seen it. L or SPACE puts it away.
+\
+\ The cursor is drawn by giving its cell bright white paper, keeping the
+\ ink of what is there, or black ink where that ink is white; the colour
+\ it covered is kept in `under` and given back when it moves.
+
+include keys.zf
+include log.zf
+include screen.zf
+include ../land/world.zf
+include ../you/you.zf
+include ../land/zone.zf
+
+module cursor
+  0 value spot
+  0 value under
+
+  #78 constant paper
+  7 constant white
+
+  : colour ( where -- addr )        where zone.row  where zone.column  screen.colour ;
+
+  : show ( -- )
+    : ink ( attr -- ink )
+      attr white and white = if  0 exit  then
+      attr white and
+    ;
+
+    spot colour c@ to under
+    under ink paper or  spot colour c!
+  ;
+
+  : hide ( -- )                     under spot colour c! ;
+
+  : move ( heading -- )
+    : inside? ( row column -- flag )   row zone.height u<  column zone.width u<  and ;
+    : onto ( row column -- )
+      row column inside? 0= if  exit  then
+      row column zone.spot-at to spot
+    ;
+
+    spot zone.row heading world.dy +  spot zone.column heading world.dx +  onto
+  ;
+
+  : done? ( char -- flag )
+    char 'L' = if  -1 exit  then
+    char 32 =
+  ;
+
+  : look-around ( -- )
+    : step ( char -- )              char keys.heading-of world.nowhere = 0= if  char keys.heading-of move  then ;
+
+    log.line  log.looking log.remark
+    you.spot to spot
+    begin
+      show
+      spot log.describe
+      keys.wait
+      hide
+      dup done? 0=
+    while
+      step
+    repeat
+    drop
+  ;
+end bank 3

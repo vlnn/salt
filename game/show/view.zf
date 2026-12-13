@@ -1,0 +1,103 @@
+\ view: the zone on the screen, its top `zone.height` rows, a spot to a
+\ character cell.
+\
+\ A glyph is a number that names a picture: a shape and a colour. The
+\ glyph of a terrain is the terrain's own number; the glyph of a kind is in
+\ its row, from 16 on, and its shape is a letter of the ROM's. The face of
+\ a spot is the glyph to show there: what stands on it, or its terrain,
+\ where you see now; its terrain dimmed, with `dim` added, where you saw it
+\ earlier in this visit; blank where you never saw it.
+\
+\ `shown` holds the face on the screen at each spot, so that showing the
+\ zone paints only the spots whose face has changed.
+
+include ../life/kinds.zf
+include screen.zf
+include ../land/sight.zf
+include ../life/things.zf
+include ../land/zone.zf
+
+module view
+  10 constant blank
+  16 constant first-letter
+  128 constant dim
+  #01 constant dim-colour
+  255 constant nothing
+  512 constant shown-bytes        \ one for each spot of a zone
+
+  \ salt rock brine vine wall door rubble moss down up blank, then six unused
+  bytes: shapes
+    #00 #00 #08 #00 #00 #40 #00 #00
+    #3C #7E #FB #FF #DF #FF #7E #00
+    #00 #33 #CC #00 #00 #CC #33 #00
+    #10 #54 #38 #10 #54 #38 #10 #10
+    #FF #22 #22 #FF #88 #88 #FF #00
+    #7E #42 #42 #4A #42 #42 #42 #7E
+    #00 #00 #20 #04 #00 #50 #0A #00
+    #00 #24 #00 #42 #00 #24 #00 #00
+    #00 #20 #10 #08 #04 #08 #10 #20
+    #00 #04 #08 #10 #20 #10 #08 #04
+    #00 #00 #00 #00 #00 #00 #00 #00
+  ; bank 1
+
+  \ the letter of each kind's glyph, from glyph 16: you, then the kinds in order
+  bytes: letters
+    '@' 'f' 'm' 'E' 'w' 'U' 'h' 'a' 'B' 'g' 'G' 'S' 'c' 'C' 's' 'd' 'T' 'O'
+    '%' 'r' '"' 'Y' '*' 'M'
+  ; bank 1
+
+  bytes: colours
+    #06 #07 #4D #44 #02 #46 #05 #45 #47 #47 #00 #00 #00 #00 #00 #00
+    #47 #07 #06 #46 #05 #45 #03 #04 #43 #02 #42 #43 #05 #45 #03 #07
+    #47 #01 #45 #06 #03 #44 #43 #41
+  ; bank 1
+
+  create shown shown-bytes allot
+
+  : shape ( glyph -- shape )
+    glyph first-letter u< if  glyph 8 * shapes + exit  then
+    letters  glyph first-letter - +  c@  screen.letter
+  ;
+
+  : colour ( face -- attr )
+    face dim and if  dim-colour exit  then
+    colours face + c@
+  ;
+
+  : forget ( -- )                   shown zone.size walk  nothing swap c!  next ;
+
+  : clear ( -- )
+    : wipe ( addr count byte -- )   addr count walk  byte swap c!  next ;
+
+    screen.start    screen.pixel-bytes   0  wipe
+    screen.colours  screen.colour-bytes  0  wipe
+    forget
+  ;
+
+  : show ( -- )
+    : face ( spot -- face )
+      : present ( spot -- glyph )
+        spot things.empty? if  spot zone.terrain exit  then
+        spot things.at things.kind-of kinds.glyph kinds.of
+      ;
+
+      spot sight.seen? if  spot present exit  then
+      spot sight.remembered? if  spot zone.terrain dim + exit  then
+      blank
+    ;
+    : refresh ( spot face -- )
+      : paint ( spot face -- )
+        face dim 1- and shape  spot zone.row  spot zone.column  screen.draw
+        face colour            spot zone.row  spot zone.column  screen.colour c!
+      ;
+
+      face  spot shown + c@  = if  exit  then
+      face  spot shown + c!
+      spot face paint
+    ;
+
+    zone.spots for spot
+      spot  spot face  refresh
+    next
+  ;
+end window 1

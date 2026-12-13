@@ -1,0 +1,120 @@
+\ things: the creatures and plants awake in the zone, 32 of them, each a
+\ record of 8 bytes in `records`. You are thing 0. A slot whose kind is
+\ `none` is empty.
+\
+\ A thing's place is a cell: its spot in the low bits and three marks
+\ above them, asleep, follower and legend. `occupants` holds for each spot
+\ the thing standing there, or `none`; it is what answers "who is here",
+\ and it is kept in step with every record's spot. A thing is added at a
+\ place cell, marks and all.
+
+include kinds.zf
+include ../land/zone.zf
+
+module things
+  32 constant count
+  8 constant record-bytes
+  256 constant table-bytes
+  512 constant occupant-bytes     \ one for each spot of a zone
+  255 constant none
+  0 constant you
+
+  0 constant kind-field   1 constant place-field   3 constant hp-field
+  4 constant mp-field   5 constant conditions-field   6 constant carries-field
+  7 constant name-field
+
+  #01FF constant spot-bits
+  #FE00 constant mark-bits
+  #1000 constant asleep   #2000 constant follower   #4000 constant legend
+
+  create records table-bytes allot
+  create occupants occupant-bytes allot
+
+  : all ( -- first count )          0 count ;
+  : others ( -- first count )       1 count 1- ;
+
+  : field ( thing offset -- addr )  thing record-bytes *  records +  offset + ;
+  : of ( thing offset -- n )        field c@ ;
+  : of! ( n thing offset -- )       n  thing offset field  c! ;
+
+  : kind-of ( thing -- kind )       kind-field of ;
+  : place ( thing -- cell )         place-field field @ ;
+  : place! ( cell thing -- )        place-field field ! ;
+  : hp ( thing -- n )               hp-field of ;
+  : hp! ( n thing -- )              hp-field of! ;
+  : mp ( thing -- n )               mp-field of ;
+  : mp! ( n thing -- )              mp-field of! ;
+  : conditions ( thing -- bits )    conditions-field of ;
+  : conditions! ( bits thing -- )   conditions-field of! ;
+  : carries ( thing -- item )       carries-field of ;
+  : carries! ( item thing -- )      carries-field of! ;
+  : name ( thing -- seed )          name-field of ;
+  : name! ( seed thing -- )         name-field of! ;
+  : here? ( thing -- flag )         kind-of none = 0= ;
+  : spot ( thing -- spot )          place spot-bits and ;
+  : marked? ( thing mark -- flag )  thing place  mark and  0= 0= ;
+  : mark ( thing mark -- )          thing place  mark or  thing place! ;
+  : unmark ( thing mark -- )        thing place  mark -1 xor and  thing place! ;
+  : stat ( thing offset -- n )      thing kind-of offset kinds.of ;
+
+  : at ( spot -- thing )            occupants + c@ ;
+  : empty? ( spot -- flag )         at none = ;
+
+  : forget ( thing -- )
+    none  thing spot occupants + c!
+    none  thing kind-field of!
+  ;
+
+  : move ( thing there -- )
+    none  thing spot occupants + c!
+    thing place  mark-bits and  there or  thing place!
+    thing settle
+  ;
+
+  : free ( -- thing )
+    others for thing
+      thing here? 0= if  thing exit  then
+    next
+    none
+  ;
+
+  : add ( kind where -- thing )
+    : fill ( kind where thing -- thing )
+      kind thing kind-field of!
+      where thing place!
+      kind kinds.hp kinds.of  thing hp!
+      kind kinds.mp kinds.of  thing mp!
+      0 thing conditions!
+      kind kinds.drops kinds.of  thing carries!
+      0 thing name!
+      thing settle
+      thing
+    ;
+    : into ( kind where thing -- thing )
+      thing none = if  none exit  then
+      kind where thing fill
+    ;
+
+    kind where free into
+  ; noinline
+
+  : clear ( -- )
+    occupants zone.size walk  none swap c!  next
+    others for thing
+      none thing kind-field of!
+    next
+  ;
+
+  : settle ( thing -- )             thing  thing spot occupants + c! ;
+
+  : trade ( a b -- )
+    : exchange ( a there b here -- )
+      a place mark-bits and  there or  a place!
+      b place mark-bits and  here or  b place!
+      a settle
+      b settle
+    ;
+
+    a  b spot  b  a spot  exchange
+  ;
+end
